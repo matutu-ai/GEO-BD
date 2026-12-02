@@ -1,6 +1,6 @@
 # GEO-BD 最短学习路径
 
-目标：先掌握“内部可追溯、外部一页看懂”的唯一产品边界，再阅读当前实现。不要把
+目标：先掌握“内部可追溯、外部一页看懂”的客户定位与负面内容诊断边界，再阅读当前实现。不要把
 现有旧代码的复杂度反向定义成产品职责。
 
 ## 1. 先读边界与合同
@@ -40,10 +40,12 @@ Reporting。阶段 0 不以旧 Pipeline 输出作为标准合同样例。
 | Judgments | 引用 Fact/Metric 作出诊断判断 | 无依据生成结论 |
 | Root Causes | 引用 Judgment 定位根因 | 把建议冒充根因 |
 | Prescriptions | 引用 Root Cause 开能力处方 | 生成关键词、内容或运营排期 |
-| Report Projection | 投影一页快速诊断 | 重算、生成 Gap、展示内部技术结构 |
+| Report Projection | 投影客户定位与负面内容诊断 | 重算、生成 Gap、展示内部技术结构 |
 
-对外只允许五段：客户定位、AI/GEO 状态、最多 5 条主要问题、P0/P1/P2 优化方向、
-3—5 条关键诊断依据。Facts、Evidence、Measurements、Judgments、Root Causes 和
+当前初诊版优先回答两件事：客户核心定位，以及是否存在有证据支持的负面内容。深度版
+须在真实 AI 采样与核查记录具备后另行编制，当前程序未实现自动深度报告。负面内容必须展示
+判断状态、来源、平台、时间和严重性；没有执行核查时只能输出 `NOT_RUN` 或
+`INSUFFICIENT_DATA`。Facts、Evidence、Measurements、Judgments、Root Causes 和
 Prescriptions 是内部推理链，不直接展示给最终用户。
 
 ## 3. GEO 与 GEO-BD

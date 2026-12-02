@@ -1,39 +1,31 @@
-# 客户 GEO 快速诊断
+# 做前初诊版｜客户初始定位判断
 
 > 最终用户报告控制在一页左右。只投影标准诊断合同中的既有结论，不在模板层新增判断。
 
-## 一、客户定位
+合作建议：{{ cooperation_decision.recommendation }}；{{ cooperation_decision.geo_status }}
 
-一句话定位：{{ customer_positioning.one_sentence }}
+主体核对：{{ customer_positioning.identity_summary }}
 
-核心业务：{{ customer_positioning.core_business }}
+定位状态：{{ customer_positioning.status }}
 
-主要客户：{{ customer_positioning.main_customers }}
+初步定位：{{ customer_positioning.one_sentence }}
 
-主要应用场景：{{ customer_positioning.main_scenarios }}
+定位依据：{{ customer_positioning.source_urls }}
 
-## 二、当前 AI / GEO 状态
+AI 当前理解：{{ cooperation_decision.ai_positioning.summary }}
 
-{{ ai_geo_status.summary }}
+交叉判断：{{ customer_positioning.ai_comparison }}
 
-## 三、当前主要问题
+训练前建议：{{ customer_positioning.training_guidance }}
 
-{{ main_problems }}
+负面情况：{{ negative_content_assessment.summary }}
 
-> 最多 5 条；每条必须来自已有 Judgment 或 Root Cause。
+待确认：{{ cooperation_decision.next_actions }}
 
-## 四、下一步优化方向
+{{ negative_content_assessment.findings }}
 
-P0：{{ optimization_directions.P0 }}
+> 有负面线索时列出来源、平台、时间和严重性；没有核查只能写“尚未核查”或“证据不足”。
 
-P1：{{ optimization_directions.P1 }}
+> 只有名称、主体待核实或负面核查不足时，合作建议为“可以继续接洽，暂缓正式 GEO 优化”；AI 无真实原始回答时写“未实测”。这个判断不等于已发现负面，也不等于客户不值得合作。
 
-P2：{{ optimization_directions.P2 }}
-
-> 只给能力优化方向，不生成关键词、画像、内容、发布计划或运营排期。
-
-## 五、诊断依据
-
-{{ diagnostic_basis }}
-
-> 仅列最关键的 3—5 条公开事实、真实观察或证据。
+> 资料达到深度诊断的实测门槛且用户需要展开时，另按 [deep-report-template.md](deep-report-template.md) 编制；本页不展示推演评分。

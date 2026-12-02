@@ -37,15 +37,14 @@ def no_observation_payload() -> dict:
 
 
 class InsightEngineTest(unittest.TestCase):
-    def test_full_sample_produces_stable_report_facts(self) -> None:
+    def test_virtual_sample_keeps_ai_metrics_and_share_unknown(self) -> None:
         model = build_report_model(run_diagnostic(load_fixture())).to_dict()
-        self.assertEqual(model["health"]["score"], 83)
         self.assertEqual(model["health"]["status"], "COMPUTED")
+        self.assertIn("无法进行完整 AI 表现判断", model["health"]["summary"])
         metrics = model["core_metrics"]
-        self.assertEqual(metrics["ai_cognition"]["value"], 100)
-        self.assertEqual(metrics["ai_recommendation"]["value"], 100)
-        self.assertEqual(metrics["ai_citation"]["value"], 100)
-        self.assertEqual(metrics["scenario_coverage"]["value"], 100)
+        for key in ("ai_cognition", "ai_recommendation", "ai_citation", "scenario_coverage"):
+            self.assertIsNone(metrics[key]["value"])
+            self.assertIn(metrics[key]["status"], {"UNKNOWN", "NOT_RUN"})
         self.assertEqual(metrics["ai_trust"]["value"], 46)
         self.assertEqual(len(model["top_problems"]), 3)
         self.assertTrue(model["opportunities"])
@@ -53,8 +52,8 @@ class InsightEngineTest(unittest.TestCase):
         self.assertEqual(len(model["evidence_refs"]), 5)
         self.assertEqual(model["evidence_conflicts"]["status"], "CONFLICT")
         share_items = model["competitor_summary"]["share_of_voice"]["items"]
-        self.assertEqual([item["name"] for item in share_items], ["示例冷库设备公司", "竞品A"])
-        self.assertEqual([item["share"] for item in share_items], [50.0, 50.0])
+        self.assertEqual(model["competitor_summary"]["share_of_voice"]["status"], "UNKNOWN")
+        self.assertEqual(share_items, [])
         self.assertEqual(
             validate_against_schema_file(model, ROOT / "schemas" / "report.schema.json"),
             [],

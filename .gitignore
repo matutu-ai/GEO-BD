@@ -1,1 +1,7 @@
 output/
+
+# Local build and test artifacts.
+geo-account-precheck-rs/target/
+**/__pycache__/
+**/.pytest_cache/
+*.pyc

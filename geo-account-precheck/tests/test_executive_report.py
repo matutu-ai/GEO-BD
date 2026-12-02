@@ -27,13 +27,14 @@ def no_observation_payload() -> dict:
 
 
 class ExecutiveReportTest(unittest.TestCase):
-    def test_full_sample_report_contains_decision_first_sections(self) -> None:
+    def test_virtual_sample_report_discloses_missing_ai_observation(self) -> None:
         diagnostic = run_diagnostic(load_fixture())
         model = build_report_model(diagnostic)
         markdown = generate_report(diagnostic, "executive", model)
         self.assertIn("# GEO诊断报告", markdown)
-        self.assertIn("83 / 100", markdown)
-        self.assertIn("AI 已经能够做到", markdown)
+        self.assertIn("当前只能进行基础实体诊断，无法进行完整 AI 表现判断", markdown)
+        self.assertIn("当前没有真实 AI Observation 数据", markdown)
+        self.assertNotIn("83 / 100", markdown)
         self.assertIn("## 当前最影响GEO的3个问题", markdown)
         self.assertIn("## 最值得抢的3个机会", markdown)
         self.assertIn("## 接下来怎么做", markdown)

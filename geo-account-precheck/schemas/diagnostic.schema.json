@@ -209,56 +209,139 @@
         "status",
         "title",
         "customer_positioning",
-        "ai_geo_status",
-        "main_problems",
-        "optimization_directions",
+        "negative_content_assessment",
+        "optimization_decision",
+        "cooperation_decision",
         "diagnostic_basis"
       ],
       "properties": {
         "source_contract_version": {"type": "string", "enum": ["1.0.0"]},
         "status": {"$ref": "#/definitions/status"},
-        "title": {"type": "string", "enum": ["客户 GEO 快速诊断"]},
+        "title": {"type": "string", "enum": ["客户定位与负面内容诊断"]},
         "customer_positioning": {
           "type": "object",
-          "required": ["one_sentence", "core_business", "main_customers", "main_scenarios", "source_ids"],
+          "required": ["status", "one_sentence", "core_business", "main_customers", "main_scenarios", "source_ids"],
           "properties": {
+            "status": {"$ref": "#/definitions/status"},
             "one_sentence": {"type": "string", "minLength": 1, "maxLength": 160},
             "core_business": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
             "main_customers": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
             "main_scenarios": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
+            "identity_summary": {"type": "string", "minLength": 1, "maxLength": 180},
+            "source_urls": {"type": "array", "maxItems": 3, "items": {"type": "string"}},
+            "ai_comparison": {"type": "string", "minLength": 1, "maxLength": 240},
+            "training_guidance": {"type": "string", "minLength": 1, "maxLength": 240},
             "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
           },
           "additionalProperties": false
         },
-        "ai_geo_status": {
+        "negative_content_assessment": {
           "type": "object",
-          "required": ["summary", "source_ids"],
+          "required": ["status", "assessment", "summary", "findings", "source_ids"],
           "properties": {
-            "summary": {"type": "string", "minLength": 1, "maxLength": 500},
-            "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
-          },
-          "additionalProperties": false
-        },
-        "main_problems": {
-          "type": "array",
-          "maxItems": 5,
-          "items": {
-            "type": "object",
-            "required": ["problem", "source_ids"],
-            "properties": {
-              "problem": {"type": "string", "minLength": 1, "maxLength": 120},
-              "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
+            "status": {"$ref": "#/definitions/status"},
+            "assessment": {
+              "type": "string",
+              "enum": [
+                "CONFIRMED_NEGATIVE",
+                "POTENTIAL_NEGATIVE",
+                "NO_CONFIRMED_NEGATIVE",
+                "NOT_RUN",
+                "INSUFFICIENT_DATA"
+              ]
             },
-            "additionalProperties": false
-          }
+            "summary": {"type": "string", "minLength": 1, "maxLength": 500},
+            "findings": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {"$ref": "#/definitions/negative_finding"}
+            },
+            "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
+          },
+          "additionalProperties": false
         },
-        "optimization_directions": {
+        "optimization_decision": {
           "type": "object",
-          "required": ["P0", "P1", "P2"],
+          "required": ["status", "recommendation", "summary", "blocking_factors", "source_ids"],
           "properties": {
-            "P0": {"$ref": "#/definitions/direction_list"},
-            "P1": {"$ref": "#/definitions/direction_list"},
-            "P2": {"$ref": "#/definitions/direction_list"}
+            "status": {"$ref": "#/definitions/status"},
+            "recommendation": {
+              "type": "string",
+              "enum": ["RECOMMEND", "CONDITIONAL", "NOT_RECOMMENDED", "NOT_RUN", "INSUFFICIENT_DATA"]
+            },
+            "summary": {"type": "string", "minLength": 1, "maxLength": 500},
+            "blocking_factors": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "required": ["statement", "impact", "source_ids"],
+                "properties": {
+                  "statement": {"type": "string", "minLength": 1, "maxLength": 180},
+                  "impact": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]},
+                  "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
+                },
+                "additionalProperties": false
+              }
+            },
+            "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
+          },
+          "additionalProperties": false
+        },
+        "cooperation_decision": {
+          "type": "object",
+          "required": ["status", "recommendation", "geo_status", "summary", "ai_positioning", "blocking_factors", "next_actions", "source_ids"],
+          "properties": {
+            "status": {"$ref": "#/definitions/status"},
+            "recommendation": {
+              "type": "string",
+              "enum": ["PROCEED", "CONDITIONAL", "DO_NOT_PROCEED", "NOT_RUN", "INSUFFICIENT_DATA"]
+            },
+            "geo_status": {
+              "type": "string",
+              "enum": ["READY", "PRECHECK_REQUIRED", "NOT_READY", "NOT_RUN", "INSUFFICIENT_DATA"]
+            },
+            "summary": {"type": "string", "minLength": 1, "maxLength": 500},
+            "ai_positioning": {
+              "type": "object",
+              "required": ["status", "summary", "source_ids"],
+              "properties": {
+                "status": {"$ref": "#/definitions/status"},
+                "summary": {"type": "string", "minLength": 1, "maxLength": 500},
+                "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
+              },
+              "additionalProperties": false
+            },
+            "blocking_factors": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "required": ["statement", "impact", "source_ids"],
+                "properties": {
+                  "statement": {"type": "string", "minLength": 1, "maxLength": 180},
+                  "impact": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]},
+                  "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
+                },
+                "additionalProperties": false
+              }
+            },
+            "next_actions": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "required": ["action", "reason", "source_ids"],
+                "properties": {
+                  "action": {"type": "string", "minLength": 1, "maxLength": 180},
+                  "reason": {"type": "string", "minLength": 1, "maxLength": 240},
+                  "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
+                },
+                "additionalProperties": false
+              }
+            },
+            "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
           },
           "additionalProperties": false
         },
@@ -279,23 +362,20 @@
       },
       "additionalProperties": false
     },
-    "direction_list": {
-      "type": "array",
-      "maxItems": 3,
-      "items": {
-        "type": "object",
-        "required": ["direction", "prescription_ids"],
-        "properties": {
-          "direction": {"type": "string", "minLength": 1, "maxLength": 160},
-          "prescription_ids": {
-            "type": "array",
-            "minItems": 1,
-            "items": {"type": "string", "pattern": "^PRESCRIPTION-[A-Za-z0-9._-]+$"},
-            "uniqueItems": true
-          }
-        },
-        "additionalProperties": false
-      }
+    "negative_finding": {
+      "type": "object",
+      "required": ["id", "title", "description", "severity", "status", "source_ids"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^NEG-[A-Za-z0-9._-]+$"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 120},
+        "description": {"type": "string", "minLength": 1, "maxLength": 500},
+        "severity": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]},
+        "status": {"$ref": "#/definitions/status"},
+        "platform": {"type": ["string", "null"]},
+        "published_at": {"type": ["string", "null"]},
+        "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
+      },
+      "additionalProperties": false
     }
   }
 }

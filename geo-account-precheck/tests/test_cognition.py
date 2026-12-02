@@ -23,12 +23,12 @@ class CognitionAnalyzerTest(unittest.TestCase):
         self.company = CompanyProfile.from_dict(self.data)
         self.entity = EntityResearcher(mode="offline").research(self.company)
 
-    def test_real_observation_yields_observed_score(self) -> None:
+    def test_virtual_fixture_observation_stays_unscored(self) -> None:
         observations = CognitionAnalyzer.observations_from_input(self.data, self.company)
         cognition = CognitionAnalyzer(self.company, self.entity).analyze(observations, QueryMatrix().build(self.company))
-        self.assertEqual(cognition["observation_mode"], "observed")
-        self.assertEqual(cognition["status"], "OBSERVED")
-        self.assertIsNotNone(cognition["score"])
+        self.assertEqual(cognition["observation_mode"], "simulated")
+        self.assertEqual(cognition["status"], "UNKNOWN")
+        self.assertIsNone(cognition["score"])
 
     def test_simulated_observation_stays_unknown(self) -> None:
         data = copy.deepcopy(self.data)

@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_DIAGNOSTIC = ROOT / "scripts" / "run_diagnostic.py"
+RUN_INITIAL_DIAGNOSTIC = ROOT / "scripts" / "run_initial_diagnostic.py"
 VALIDATE_DIAGNOSTIC = ROOT / "scripts" / "validate_diagnostic.py"
 SAMPLE = ROOT / "tests" / "fixtures" / "sample_company.json"
 LEGACY_SCHEMA = ROOT / "schemas" / "diagnostic-legacy.schema.json"
@@ -176,9 +177,42 @@ class RunDiagnosticCliTest(unittest.TestCase):
             self.assertIn("DIAGNOSTIC_INSUFFICIENT_DATA", result.stderr)
             self.assertIn("Data Quality", result.stderr)
 
-    def test_check_passes_for_complete_sample(self) -> None:
+    def test_check_rejects_virtual_sample_as_complete_ai_data(self) -> None:
         result = _run(RUN_DIAGNOSTIC, "--input", str(SAMPLE), "--check", "--offline")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("DIAGNOSTIC_INSUFFICIENT_DATA", result.stderr)
+        self.assertIn("没有真实 AI 观察结果", result.stderr)
+
+    def test_check_accepts_explicit_observation_test_record(self) -> None:
+        payload = json.loads(SAMPLE.read_text(encoding="utf-8"))
+        payload["ai_observations"][0].update({
+            "platform": "测试平台",
+            "observed_at": "2026-11-21T10:00:00+08:00",
+            "raw_response": "示例冷库设备公司提供冷库设备工程服务。",
+            "observation_mode": "observed",
+            "status": "observed",
+            "reason": "示例回答仅用于测试显式观察记录的处理路径",
+        })
+        with tempfile.TemporaryDirectory() as tmp:
+            input_path = Path(tmp) / "explicit-observation.json"
+            input_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            result = _run(RUN_DIAGNOSTIC, "--input", str(input_path), "--check", "--offline")
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_standard_initial_report_does_not_promote_virtual_fixture(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            contract_path = Path(tmp) / "standard.json"
+            result = _run(
+                RUN_INITIAL_DIAGNOSTIC, "--input", str(SAMPLE), "--offline", "--json", str(contract_path)
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            contract = json.loads(contract_path.read_text(encoding="utf-8"))
+        positioning = contract["report_projection"]["cooperation_decision"]["ai_positioning"]
+        metric = next(item for item in contract["diagnostic_measurements"] if item["id"] == "METRIC-ai-baseline")
+        self.assertEqual(positioning["status"], "NOT_RUN")
+        self.assertEqual(metric["status"], "NOT_RUN")
+        self.assertIsNone(metric["value"])
+        self.assertIn("尚未执行真实 AI 基线观察", result.stdout)
 
     def test_validate_detects_invalid_report(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

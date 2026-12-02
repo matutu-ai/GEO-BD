@@ -38,8 +38,8 @@
       "reason": "测试输入的虚拟观察记录",
       "sources": ["https://example.com/ai-observation"],
       "confidence": 80,
-      "observation_mode": "observed",
-      "status": "observed"
+      "observation_mode": "simulated",
+      "status": "simulated"
     }
   ],
   "competitors": [

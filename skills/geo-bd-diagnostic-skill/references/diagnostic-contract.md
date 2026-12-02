@@ -26,11 +26,10 @@
   "report_projection": {
     "source_contract_version": "1.0.0",
     "status": "STATUS",
-    "title": "客户 GEO 快速诊断",
+    "title": "客户定位与负面内容诊断",
     "customer_positioning": {},
-    "ai_geo_status": {},
-    "main_problems": [],
-    "optimization_directions": {"P0": [], "P1": [], "P2": []},
+    "negative_content_assessment": {},
+    "optimization_decision": {},
     "diagnostic_basis": []
   }
 }
@@ -162,33 +161,38 @@
 {
   "source_contract_version": "1.0.0",
   "status": "INFERRED",
-  "title": "客户 GEO 快速诊断",
+  "title": "客户定位与负面内容诊断",
   "customer_positioning": {
+    "status": "INFERRED",
     "one_sentence": "示例企业是一家提供工业系统集成服务的企业",
     "core_business": ["工业系统集成"],
     "main_customers": ["工业企业"],
     "main_scenarios": ["工业项目采购"],
+    "identity_summary": "主体与公开页面的关系待核实",
+    "source_urls": [],
+    "ai_comparison": "尚未执行真实 AI 观察，暂不能比较",
+    "training_guidance": "核对主体和主营业务后再写入训练资料",
     "source_ids": ["FACT-company-business"]
   },
-  "ai_geo_status": {
-    "summary": "AI 已能识别企业基础业务，但权威证据和应用场景认知不足。",
-    "source_ids": ["JUDGMENT-low-ai-visibility"]
+  "negative_content_assessment": {
+    "status": "NOT_RUN",
+    "assessment": "NOT_RUN",
+    "summary": "尚未执行负面内容核查，不能判断是否存在负面内容。",
+    "findings": [],
+    "source_ids": ["FACT-company-business"]
   },
-  "main_problems": [
-    {
-      "problem": "权威证据支撑不足",
-      "source_ids": ["ROOT-missing-verifiable-presence"]
-    }
-  ],
-  "optimization_directions": {
-    "P0": [],
-    "P1": [
+  "optimization_decision": {
+    "status": "INSUFFICIENT_DATA",
+    "recommendation": "CONDITIONAL",
+    "summary": "负面内容核查尚未完成，暂不能直接建议投入完整 GEO 优化。",
+    "blocking_factors": [
       {
-        "direction": "补齐可核验的企业公开信源",
-        "prescription_ids": ["PRESCRIPTION-strengthen-verifiable-presence"]
+        "statement": "负面内容核查尚未执行",
+        "impact": "HIGH",
+        "source_ids": ["FACT-company-business"]
       }
     ],
-    "P2": []
+    "source_ids": ["FACT-company-business"]
   },
   "diagnostic_basis": [
     {"statement": "企业主营工业系统集成", "source_ids": ["FACT-company-business"]},
@@ -198,11 +202,16 @@
 }
 ```
 
-Projection 是唯一用户可见结果，固定为：客户定位、AI/GEO 状态、最多 5 条主要问题、
-P0/P1/P2 优化方向、3—5 条关键依据。所有内容必须引用既有对象；报告层不能重新计算。
+当前 Standard 程序的 Projection 是初诊版唯一用户可见机器结果，固定为：是否建议 GEO 优化、客户核心定位、负面内容判断、
+负面内容证据、阻塞因素和 3—5 条关键依据。优化决策必须区分 `RECOMMEND`、`CONDITIONAL`
+和 `NOT_RECOMMENDED`；负面内容判断必须区分已确认、待核验、已核查未发现、未执行和数据不足。
+所有内容必须引用既有对象；报告层不能重新计算。
 
-最终报告控制在一页左右，不展示内部数组、完整引用链、多套 Score、Gap、Agent 过程、
+当前初诊报告控制在一页左右，不展示内部数组、完整引用链、多套 Score、Gap、Agent 过程、
 技术 Schema 或大量 JSON。
+
+深度版编制规范见 [deep-report-template.md](deep-report-template.md)。其自动投影尚未进入本合同，
+不能把该规范写成已实现的 Schema 字段或当前 CLI 输出。
 
 ## 9. 统一状态矩阵
 

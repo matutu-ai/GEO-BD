@@ -115,33 +115,64 @@ def standard_contract() -> dict[str, Any]:
         "report_projection": {
             "source_contract_version": "1.0.0",
             "status": "INFERRED",
-            "title": "客户 GEO 快速诊断",
+            "title": "客户定位与负面内容诊断",
             "customer_positioning": {
+                "status": "INFERRED",
                 "one_sentence": "示例企业是一家提供示例业务的服务商",
                 "core_business": ["示例业务"],
                 "main_customers": ["企业客户"],
                 "main_scenarios": ["企业采购"],
+                "identity_summary": "企业主体已核对。",
+                "source_urls": [],
+                "ai_comparison": "尚未执行真实 AI 定位观察。",
+                "training_guidance": "业务定位核对后再写入训练资料。",
                 "source_ids": ["FACT-company-name"],
             },
-            "ai_geo_status": {
-                "summary": "目前已有基础事实与核验记录，其他 AI / GEO 状态仍需真实观察。",
-                "source_ids": ["METRIC-evidence-coverage", "JUDGMENT-evidence-present"],
+            "negative_content_assessment": {
+                "status": "NOT_RUN",
+                "assessment": "NOT_RUN",
+                "summary": "尚未执行负面内容核查，不能判断是否存在负面内容。",
+                "findings": [],
+                "source_ids": ["FACT-company-name"],
             },
-            "main_problems": [
-                {
-                    "problem": "真实 AI 观察资料不足",
-                    "source_ids": ["JUDGMENT-evidence-present"],
-                }
-            ],
-            "optimization_directions": {
-                "P0": [],
-                "P1": [],
-                "P2": [
+            "optimization_decision": {
+                "status": "INSUFFICIENT_DATA",
+                "recommendation": "CONDITIONAL",
+                "summary": "负面内容核查尚未完成，暂不能直接建议投入完整 GEO 优化。",
+                "blocking_factors": [
                     {
-                        "direction": "保持企业基础事实来源可追溯，并交由 GEO 执行后续优化",
-                        "prescription_ids": ["PRESCRIPTION-maintain-source-trace"],
+                        "statement": "负面内容核查尚未执行",
+                        "impact": "HIGH",
+                        "source_ids": ["FACT-company-name"],
                     }
                 ],
+                "source_ids": ["FACT-company-name"],
+            },
+            "cooperation_decision": {
+                "status": "INSUFFICIENT_DATA",
+                "recommendation": "CONDITIONAL",
+                "geo_status": "PRECHECK_REQUIRED",
+                "summary": "客户具备继续合作价值，但需要先完成前置核验。",
+                "ai_positioning": {
+                    "status": "NOT_RUN",
+                    "summary": "尚未执行真实 AI 基线观察。",
+                    "source_ids": ["FACT-company-name"],
+                },
+                "blocking_factors": [
+                    {
+                        "statement": "负面内容核查尚未执行",
+                        "impact": "HIGH",
+                        "source_ids": ["FACT-company-name"],
+                    }
+                ],
+                "next_actions": [
+                    {
+                        "action": "完成负面内容核查",
+                        "reason": "确认是否存在影响合作的风险",
+                        "source_ids": ["FACT-company-name"],
+                    }
+                ],
+                "source_ids": ["FACT-company-name"],
             },
             "diagnostic_basis": [
                 {"statement": "企业名称由客户提供", "source_ids": ["FACT-company-name"]},
@@ -207,8 +238,7 @@ def contract_integrity_errors(contract: dict[str, Any]) -> list[str]:
     projection = contract.get("report_projection", {})
     projected_items = [
         projection.get("customer_positioning", {}),
-        projection.get("ai_geo_status", {}),
-        *projection.get("main_problems", []),
+        projection.get("negative_content_assessment", {}),
         *projection.get("diagnostic_basis", []),
     ]
     for item in projected_items:
@@ -216,9 +246,15 @@ def contract_integrity_errors(contract: dict[str, Any]) -> list[str]:
         if not source_ids or not source_ids.issubset(report_sources):
             errors.append("Report Projection requires existing source ID")
 
-    problems = projection.get("main_problems", [])
-    if len(problems) > 5:
-        errors.append("Report Projection allows at most five main problems")
+    negative = projection.get("negative_content_assessment", {})
+    if len(negative.get("findings", [])) > 5:
+        errors.append("Report Projection allows at most five negative findings")
+    for finding in negative.get("findings", []):
+        source_ids = set(finding.get("source_ids", []))
+        if not source_ids or not source_ids.issubset(report_sources):
+            errors.append(f"{finding.get('id')}: Negative finding requires existing source ID")
+    if negative.get("assessment") == "CONFIRMED_NEGATIVE" and not negative.get("findings"):
+        errors.append("Confirmed negative assessment requires at least one finding")
     basis = projection.get("diagnostic_basis", [])
     if not 3 <= len(basis) <= 5:
         errors.append("Report Projection requires three to five diagnostic basis items")
@@ -272,13 +308,12 @@ class ProductBoundaryContractTest(unittest.TestCase):
                 "status",
                 "title",
                 "customer_positioning",
-                "ai_geo_status",
-                "main_problems",
-                "optimization_directions",
+                "negative_content_assessment",
+                "optimization_decision",
+                "cooperation_decision",
                 "diagnostic_basis",
             },
         )
-        self.assertEqual(set(projection["optimization_directions"]), {"P0", "P1", "P2"})
 
     def test_standard_output_rejects_publishing_media_query_and_fixed_timeline_plans(self) -> None:
         for field in FORBIDDEN_EXECUTION_FIELDS:
@@ -323,21 +358,50 @@ class ProductBoundaryContractTest(unittest.TestCase):
         for field in ("score", "gap", "agent_trace"):
             self.assertTrue(any(f"unexpected property '{field}'" in error for error in errors))
 
-    def test_public_report_limits_problems_and_basis(self) -> None:
+    def test_public_report_limits_negative_findings_and_basis(self) -> None:
         contract = standard_contract()
-        contract["report_projection"]["main_problems"] *= 6
-        self.assertTrue(any("at most five" in error for error in contract_integrity_errors(contract)))
+        contract["report_projection"]["negative_content_assessment"]["findings"] = [
+            {
+                "id": f"NEG-{index}",
+                "title": "示例负面内容",
+                "description": "示例描述",
+                "severity": "LOW",
+                "status": "OBSERVED",
+                "source_ids": ["EVID-company-name"],
+            }
+            for index in range(6)
+        ]
+        self.assertTrue(any("at most five negative findings" in error for error in contract_integrity_errors(contract)))
 
         contract = standard_contract()
         contract["report_projection"]["diagnostic_basis"] = contract["report_projection"]["diagnostic_basis"][:2]
         self.assertTrue(any("three to five" in error for error in contract_integrity_errors(contract)))
 
-    def test_public_report_directions_must_reference_internal_prescriptions(self) -> None:
+    def test_confirmed_negative_requires_evidence_finding(self) -> None:
         contract = standard_contract()
-        contract["report_projection"]["optimization_directions"]["P1"] = [
-            {"direction": "无依据方向", "prescription_ids": ["PRESCRIPTION-missing"]}
+        contract["report_projection"]["negative_content_assessment"]["assessment"] = "CONFIRMED_NEGATIVE"
+        self.assertTrue(any("requires at least one finding" in error for error in contract_integrity_errors(contract)))
+
+    def test_confirmed_negative_with_traceable_finding_is_valid(self) -> None:
+        contract = standard_contract()
+        assessment = contract["report_projection"]["negative_content_assessment"]
+        assessment["status"] = "VERIFIED"
+        assessment["assessment"] = "CONFIRMED_NEGATIVE"
+        assessment["summary"] = "已发现一条有来源支持的负面内容，需按严重性处理。"
+        assessment["findings"] = [
+            {
+                "id": "NEG-001",
+                "title": "公开平台投诉",
+                "description": "第三方平台存在可追溯投诉记录。",
+                "severity": "MEDIUM",
+                "status": "VERIFIED",
+                "platform": "第三方平台",
+                "published_at": "2026-09-20",
+                "source_ids": ["EVID-company-name"],
+            }
         ]
-        self.assertTrue(any("direction requires" in error for error in contract_integrity_errors(contract)))
+        self.assertEqual(validate_against_schema_file(contract, SCHEMA_PATH), [])
+        self.assertEqual(contract_integrity_errors(contract), [])
 
 
 if __name__ == "__main__":

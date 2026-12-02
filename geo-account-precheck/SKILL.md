@@ -1,18 +1,18 @@
 ---
 name: geo-diagnostic-engine
-description: 根据客户名称或基础资料快速生成一页企业 GEO 诊断，回答客户定位、当前 AI/GEO 状态、主要问题和 P0/P1/P2 优化方向。当用户需要快速判断客户现状和下一步方向时使用；不用于背调、关键词、画像、内容、发布或 GEO 运营执行。
+description: 根据客户名称或基础资料快速生成一页客户定位与负面内容诊断，判断客户核心定位以及是否存在有证据支持的负面内容。当用户需要做客户前置诊断时使用；不用于关键词、画像、内容、发布或 GEO 运营执行。
 ---
 
 # GEO Diagnostic Engine
 
 ## 目标
 
-对外只回答四类问题：
+对外先回答定位问题，再补充风险与合作信息：
 
-1. 这家公司是谁，主要做什么，如何一句话定位？
-2. AI 目前如何认知这家公司？
-3. 当前最主要的 3—5 个问题是什么？
-4. 下一步 P0/P1/P2 应优先优化什么方向？
+1. 这家公司是谁，主要做什么，哪些定位内容有公开来源支持？
+2. AI 当前如何理解它，和定位候选是否一致？
+3. 哪些内容尚不适合写入后续训练资料？
+4. 目前是否存在有证据支持的负面内容，是否适合继续推进？
 
 输入可以只有客户名称，也可以是客户基础资料。内部事实不足时必须明确标记未知，不能
 为了完成一页报告而补写结论。
@@ -35,6 +35,8 @@ GEO：关键词 → 画像 → 内容 → 发布 → 运营 → 复测执行
 → Facts
 → Evidence Verification
 → Diagnostic Measurements
+→ AI Baseline Observation
+→ Optional JEV Review
 → Judgments
 → Root Causes
 → Prescriptions
@@ -47,28 +49,42 @@ GEO：关键词 → 画像 → 内容 → 发布 → 运营 → 复测执行
 2. 对需要核验的 Fact 记录方法、来源、结论和冲突。
 3. 只从 Facts 和 Evidence 计算 Diagnostic Measurements。
 4. Judgment 至少引用一个 Fact ID 或 Metric ID。
-5. Root Cause 至少引用一个 Judgment ID。
-6. Prescription 至少引用一个 Root Cause ID，只描述能力修复和验收方法。
-7. Report Projection 只展示已有对象，不产生新判断。
+5. 可选 JEV 只能判断已经采集的状态，不能补造事实或覆盖负面核查硬规则；不可用时必须回退到确定性规则。
+6. Root Cause 至少引用一个 Judgment ID。
+7. Prescription 至少引用一个 Root Cause ID，只描述能力修复和验收方法。
+8. Report Projection 只展示已有对象，不产生新判断。
 
 Facts、Evidence、Measurements、Judgments、Root Causes 和 Prescriptions 是内部能力，
 不直接堆给最终用户。
 
-## 唯一对外格式
+客户名称或官网作为唯一输入时，可以先执行主体识别、公开信息采集、AI 基线观察和 JEV
+辅助判断，再进入同一套 Standard 合同。JEV 的边界、回退规则和密钥要求见
+`../skills/geo-bd-diagnostic-skill/references/jev-integration.md`。
 
-最终报告控制在一页左右，固定为：
+## 初诊与深度版边界
+
+当前程序只生成一页做前初诊版，保留诊断核心：
 
 ```text
-# 客户 GEO 快速诊断
-一、客户定位
-二、当前 AI / GEO 状态（2—4 句话）
-三、当前主要问题（最多 5 条）
-四、下一步优化方向（P0 / P1 / P2）
-五、诊断依据（最关键的 3—5 条）
+# 客户初始定位判断
+客户
+主体核对
+定位状态
+初步定位
+定位依据
+AI 当前理解
+交叉判断
+训练前建议
+负面情况
+合作建议
+待确认
 ```
 
-禁止展示多套评分、多套 Gap、九大画像、关键词矩阵、内容矩阵、30/60/90 天计划、
-复杂技术字段、Agent 过程或大量 JSON。
+有主体核验、真实 AI 回答存档和负面检索记录时，可按上一级
+`skills/geo-bd-diagnostic-skill/references/deep-report-template.md` 人工编制深度诊断版。
+现有程序和 Standard Schema 尚未实现深度版自动投影。深度版的定量指标必须有固定口径、
+样本与分母；两版均禁止推演分数冒充实测，以及展示多套 Gap、九大画像、关键词矩阵、
+内容矩阵、30/60/90 天计划、技术字段、Agent 过程或大量 JSON。
 
 ## 唯一合同
 
@@ -86,7 +102,8 @@ prescriptions
 report_projection
 ```
 
-`report_projection` 是唯一用户可见部分。`schemas/diagnostic-legacy.schema.json` 仅用于
+`report_projection` 是当前初诊程序唯一用户可见的机器投影；初步定位和训练前核对优先展示，`optimization_decision` 保留为独立后续判断。
+`schemas/diagnostic-legacy.schema.json` 仅用于
 阶段迁移期间验证旧 Pipeline 产物，不是新输出合同。
 
 ## 统一状态

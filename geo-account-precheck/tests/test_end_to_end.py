@@ -31,15 +31,15 @@ EXPECTED_HEADINGS = [
 
 
 class EndToEndDiagnosticTest(unittest.TestCase):
-    def test_full_sample_produces_complete_diagnostic(self) -> None:
+    def test_virtual_sample_keeps_ai_unknown_while_other_sections_run(self) -> None:
         result = run_diagnostic(load_fixture())
         self.assertEqual(validate_diagnostic(result), [])
 
         self.assertEqual(result["meta"]["engine"], "GEO Diagnostic Engine")
         self.assertEqual(result["entity"]["research_mode"], "offline")
         self.assertTrue(result["entity"]["fields"])
-        self.assertEqual(result["ai_cognition"]["status"], "OBSERVED")
-        self.assertEqual(result["query_matrix"]["coverage"]["status"], "OBSERVED")
+        self.assertEqual(result["ai_cognition"]["status"], "UNKNOWN")
+        self.assertEqual(result["query_matrix"]["coverage"]["status"], "UNKNOWN")
         self.assertEqual(result["competitors"]["status"], "COMPUTED")
         self.assertTrue(result["evidence_graph"]["items"])
         self.assertIn("experience", result["eeaap"])
@@ -53,8 +53,8 @@ class EndToEndDiagnosticTest(unittest.TestCase):
 
         scores = result["scores"]
         self.assertIsNotNone(scores["entity_score"])
-        self.assertIsNotNone(scores["ai_cognition_score"])
-        self.assertIsNotNone(scores["query_coverage_score"])
+        self.assertIsNone(scores["ai_cognition_score"])
+        self.assertIsNone(scores["query_coverage_score"])
         self.assertIsNotNone(scores["evidence_score"])
         self.assertIsNotNone(scores["eeaap_score"])
         self.assertIsNotNone(scores["eeat_score"])
