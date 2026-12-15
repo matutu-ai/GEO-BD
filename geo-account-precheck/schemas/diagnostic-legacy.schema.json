@@ -26,6 +26,7 @@
     "ai_tests"
   ],
   "properties": {
+    "legacy_notice": {"type": "string", "enum": ["LEGACY / 非 Standard"]},
     "meta": {
       "type": "object",
       "required": ["engine", "version", "generated_at"],

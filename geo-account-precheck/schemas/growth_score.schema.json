@@ -4,6 +4,7 @@
   "type": "object",
   "required": ["total", "status", "dimensions", "weights", "stage", "basis"],
   "properties": {
+    "legacy_notice": {"type": "string", "enum": ["LEGACY / 非 Standard"]},
     "total": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
     "status": {"type": "string"},
     "dimensions": {"type": "object", "additionalProperties": {"type": ["integer", "null"], "minimum": 0, "maximum": 100}},

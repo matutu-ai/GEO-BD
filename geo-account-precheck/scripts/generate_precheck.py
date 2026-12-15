@@ -3,12 +3,15 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.legacy_guard import LegacyParser, legacy_output  # noqa: E402
 
 
 PROFILE_MODULES = [
@@ -351,7 +354,7 @@ def main() -> int:
     except (AttributeError, OSError):
         pass
 
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = LegacyParser(description=__doc__)
     parser.add_argument("--input", help="Path to a JSON input file.")
     parser.add_argument("--output", help="Path to write the generated Markdown report.")
     parser.add_argument(
@@ -377,11 +380,11 @@ def main() -> int:
         return 0
 
     if args.prompts:
-        _emit(render_prompts(), args.output)
+        _emit(legacy_output(render_prompts()), args.output)
         return 0
 
     if args.checklist:
-        _emit(render_checklist(), args.output)
+        _emit(legacy_output(render_checklist()), args.output)
         return 0
 
     data = _load_input(args.input)
@@ -401,7 +404,7 @@ def main() -> int:
         data["issues"] = [*(data.get("issues") or []), *args.issues]
 
     report = build_issue_audit(data) if args.audit else build_report(data)
-    _emit(report, args.output)
+    _emit(legacy_output(report), args.output)
 
     if args.check:
         missing_required = missing_required_fields(data)

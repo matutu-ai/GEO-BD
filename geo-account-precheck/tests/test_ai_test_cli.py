@@ -107,7 +107,7 @@ class RunDiagnosisAliasTest(unittest.TestCase):
     def test_alias_writes_json_report(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output_path = Path(tmp) / "diagnosis.json"
-            result = _run(RUN_DIAGNOSIS, "--input", str(SAMPLE), "--json", str(output_path), "--offline")
+            result = _run(RUN_DIAGNOSIS, "--legacy-ack", "--input", str(SAMPLE), "--json", str(output_path), "--offline")
             self.assertEqual(result.returncode, 0, result.stderr)
             data = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertIn("scenarios", data)

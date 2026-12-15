@@ -29,7 +29,7 @@ def _run(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
 class PrepareRoundCliTest(unittest.TestCase):
     def _round1_report(self, tmp: str) -> Path:
         report_path = Path(tmp) / "round1.json"
-        result = _run(RUN_DIAGNOSTIC, "--input", str(SAMPLE), "--json", str(report_path), "--offline")
+        result = _run(RUN_DIAGNOSTIC, "--legacy-ack", "--input", str(SAMPLE), "--json", str(report_path), "--offline")
         self.assertEqual(result.returncode, 0, result.stderr)
         return report_path
 

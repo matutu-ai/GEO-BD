@@ -67,6 +67,7 @@ class OptimizationTaskAgentTest(unittest.TestCase):
                 [
                     sys.executable,
                     str(script),
+                    "--legacy-ack",
                     "--input",
                     str(CASE_ROOT / "company.json"),
                     "--offline",

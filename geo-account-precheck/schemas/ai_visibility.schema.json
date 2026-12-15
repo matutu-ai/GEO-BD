@@ -4,6 +4,7 @@
   "type": "object",
   "required": ["brand_recognition", "business_understanding", "trust_level", "recommend_probability", "visibility_stage", "issues"],
   "properties": {
+    "legacy_notice": {"type": "string", "enum": ["LEGACY / 非 Standard"]},
     "brand_recognition": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
     "business_understanding": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
     "trust_level": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},

@@ -21,6 +21,7 @@
     "confidence"
   ],
   "properties": {
+    "legacy_notice": {"type": "string", "enum": ["LEGACY / 非 Standard"]},
     "meta": {
       "type": "object",
       "required": ["engine", "version", "generated_at", "research_mode", "company_name", "diagnostic_note"],

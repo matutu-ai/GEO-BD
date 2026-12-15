@@ -66,6 +66,7 @@ class DiagnosisPrescriptionTest(unittest.TestCase):
                 [
                     sys.executable,
                     str(script),
+                    "--legacy-ack",
                     "--input",
                     str(CASE_ROOT / "company.json"),
                     "--offline",
@@ -103,6 +104,7 @@ class DiagnosisPrescriptionTest(unittest.TestCase):
                 [
                     sys.executable,
                     str(script),
+                    "--legacy-ack",
                     "--input",
                     str(CASE_ROOT / "company.json"),
                     "--offline",

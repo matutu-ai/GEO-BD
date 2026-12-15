@@ -95,7 +95,7 @@ class GeneratePrecheckTest(unittest.TestCase):
             input_path = Path(tmp) / "input.json"
             input_path.write_text(json.dumps({"company": "示例公司"}), encoding="utf-8")
             result = subprocess.run(
-                [sys.executable, str(ROOT / "scripts" / "generate_precheck.py"), "--input", str(input_path), "--check"],
+                [sys.executable, str(ROOT / "scripts" / "generate_precheck.py"), "--legacy-ack", "--input", str(input_path), "--check"],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -110,6 +110,7 @@ class GeneratePrecheckTest(unittest.TestCase):
                 [
                     sys.executable,
                     str(ROOT / "scripts" / "generate_precheck.py"),
+                    "--legacy-ack",
                     "--template",
                     "--output",
                     str(output_path),

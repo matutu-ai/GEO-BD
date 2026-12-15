@@ -13,6 +13,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from scripts.legacy_guard import LegacyParser, legacy_output  # noqa: E402
 from engine.pipeline import DiagnosticPipeline  # noqa: E402
 from engine.reporting import (  # noqa: E402
     REPORT_LEVELS,
@@ -49,13 +50,9 @@ def _load_input(path: Path) -> dict[str, Any]:
     return data
 
 
-def _write(path: Path, text: str) -> None:
+def _write(path: Path, content: str | dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-
-
-def _json_text(data: Any) -> str:
-    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    path.write_text(legacy_output(content), encoding="utf-8")
 
 
 def _render_final_handoff(diagnostic: dict[str, Any]) -> str:
@@ -113,11 +110,11 @@ def _write_all_reports(
     _write(directory / "technical.md", generate_report(diagnostic, "technical", model))
     _write(directory / "geo_summary.md", render_final_summary(diagnostic.get("final_summary") or {}))
     _write(directory / "optimization_tasks.md", render_optimization_tasks(diagnostic.get("optimization_tasks") or {}) + "\n")
-    _write(directory / "optimization_tasks.json", _json_text(diagnostic.get("optimization_tasks") or {}))
+    _write(directory / "optimization_tasks.json", diagnostic.get("optimization_tasks") or {})
     _write(directory / "ai_diagnosis_summary.md", render_diagnosis_summary(diagnostic.get("diagnosis_summary") or {}) + "\n")
-    _write(directory / "ai_diagnosis_summary.json", _json_text(diagnostic.get("diagnosis_summary") or {}))
+    _write(directory / "ai_diagnosis_summary.json", diagnostic.get("diagnosis_summary") or {})
     _write(directory / "geo_prescription.md", render_geo_prescription(diagnostic.get("geo_prescription") or {}) + "\n")
-    _write(directory / "geo_prescription.json", _json_text(diagnostic.get("geo_prescription") or {}))
+    _write(directory / "geo_prescription.json", diagnostic.get("geo_prescription") or {})
     _write(directory / "final_report.md", _render_final_handoff(diagnostic) + "\n")
     _write(directory / "GEO_AI诊断报告.md", render_growth_report(diagnostic))
     _write(directory / "企业定位分析.md", render_positioning_report(diagnostic))
@@ -125,16 +122,16 @@ def _write_all_reports(
     _write(directory / "EEAT评分报告.md", render_eeat_report(diagnostic))
     _write(directory / "竞争分析.md", render_competition_report(diagnostic))
     _write(directory / "GEO优化处方.md", render_growth_prescription(diagnostic))
-    _write(directory / "ai_visibility.json", _json_text(diagnostic.get("ai_visibility") or {}))
-    _write(directory / "eeat_score.json", _json_text(diagnostic.get("eeat_score") or {}))
-    _write(directory / "geo_gap.json", _json_text(diagnostic.get("geo_gap") or {}))
-    _write(directory / "growth_prescription.json", _json_text(diagnostic.get("growth_prescription") or {}))
-    _write(directory / "growth_score.json", _json_text(diagnostic.get("growth_score") or {}))
+    _write(directory / "ai_visibility.json", diagnostic.get("ai_visibility") or {})
+    _write(directory / "eeat_score.json", diagnostic.get("eeat_score") or {})
+    _write(directory / "geo_gap.json", diagnostic.get("geo_gap") or {})
+    _write(directory / "growth_prescription.json", diagnostic.get("growth_prescription") or {})
+    _write(directory / "growth_score.json", diagnostic.get("growth_score") or {})
     learning_pack = build_ai_learning_pack(diagnostic)
     _write(directory / "ai_learning_pack.md", render_ai_learning_pack(learning_pack) + "\n")
-    _write(directory / "ai_learning_pack.json", _json_text(learning_pack))
-    _write(diagnostic_json_path, _json_text(diagnostic))
-    _write(report_json_path, _json_text(model.to_dict()))
+    _write(directory / "ai_learning_pack.json", learning_pack)
+    _write(diagnostic_json_path, diagnostic)
+    _write(report_json_path, model.to_dict())
 
 
 def _validate_report(path: Path, schema_path: Path | None = None) -> list[str]:
@@ -252,7 +249,7 @@ def _needs_input_markdown(diagnostic: dict[str, Any]) -> str:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = LegacyParser(description=__doc__)
     parser.add_argument("--input", type=Path, help="Path to a natural GEO diagnostic input JSON.")
     parser.add_argument(
         "--output",
@@ -433,9 +430,9 @@ def main(argv: list[str] | None = None) -> int:
         if output_path is not None:
             _write(output_path, markdown)
         if json_path is not None:
-            _write(json_path, _json_text(diagnostic))
+            _write(json_path, diagnostic)
         if report_json_path is not None:
-            _write(report_json_path, _json_text(model.to_dict()))
+            _write(report_json_path, model.to_dict())
 
     if args.final_summary is not None:
         _write(args.final_summary, render_final_summary(diagnostic.get("final_summary") or {}))
@@ -445,36 +442,36 @@ def main(argv: list[str] | None = None) -> int:
         if args.learning_pack is not None:
             _write(args.learning_pack, render_ai_learning_pack(learning_pack) + "\n")
         if args.learning_pack_json is not None:
-            _write(args.learning_pack_json, _json_text(learning_pack))
+            _write(args.learning_pack_json, learning_pack)
 
     if args.optimization_tasks is not None or args.optimization_tasks_json is not None:
         tasks = diagnostic.get("optimization_tasks") or {}
         if args.optimization_tasks is not None:
             _write(args.optimization_tasks, render_optimization_tasks(tasks) + "\n")
         if args.optimization_tasks_json is not None:
-            _write(args.optimization_tasks_json, _json_text(tasks))
+            _write(args.optimization_tasks_json, tasks)
 
     if args.ai_diagnosis_summary is not None or args.ai_diagnosis_summary_json is not None:
         diagnosis_summary = diagnostic.get("diagnosis_summary") or {}
         if args.ai_diagnosis_summary is not None:
             _write(args.ai_diagnosis_summary, render_diagnosis_summary(diagnosis_summary) + "\n")
         if args.ai_diagnosis_summary_json is not None:
-            _write(args.ai_diagnosis_summary_json, _json_text(diagnosis_summary))
+            _write(args.ai_diagnosis_summary_json, diagnosis_summary)
 
     if args.geo_prescription is not None or args.geo_prescription_json is not None:
         prescription = diagnostic.get("geo_prescription") or {}
         if args.geo_prescription is not None:
             _write(args.geo_prescription, render_geo_prescription(prescription) + "\n")
         if args.geo_prescription_json is not None:
-            _write(args.geo_prescription_json, _json_text(prescription))
+            _write(args.geo_prescription_json, prescription)
 
     if args.needs_input is not None:
         _write(args.needs_input, _needs_input_markdown(diagnostic))
 
     if writes_files or args.summary:
-        print(_console_summary(diagnostic))
+        print(legacy_output(_console_summary(diagnostic)))
     else:
-        print(markdown)
+        print(legacy_output(markdown))
 
     if args.check:
         problems = _insufficient_problems(diagnostic)

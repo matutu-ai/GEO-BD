@@ -43,7 +43,7 @@ class FullPipelineGoldenTest(unittest.TestCase):
         script = ROOT / "scripts" / "run_geo_bd_diagnostic.py"
         case = Path(__file__).resolve().parent / "cases" / "case_001_tuoshi_ventilation" / "company.json"
         result = subprocess.run(
-            [sys.executable, str(script), "--input", str(case), "--summary", "--offline"],
+            [sys.executable, str(script), "--legacy-ack", "--input", str(case), "--summary", "--offline"],
             cwd=ROOT,
             capture_output=True,
             text=True,

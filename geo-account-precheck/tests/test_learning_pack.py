@@ -64,7 +64,7 @@ class LearningPackTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "output"
             result = subprocess.run(
-                [sys.executable, str(script), "--input", str(CASE_ROOT / "company.json"), "--offline", "--report-level", "all", "--output", str(output)],
+                [sys.executable, str(script), "--legacy-ack", "--input", str(CASE_ROOT / "company.json"), "--offline", "--report-level", "all", "--output", str(output)],
                 cwd=ROOT,
                 capture_output=True,
                 text=True,

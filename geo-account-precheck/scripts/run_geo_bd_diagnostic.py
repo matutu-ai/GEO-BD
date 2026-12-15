@@ -13,6 +13,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from scripts.legacy_guard import LegacyParser, legacy_output  # noqa: E402
 from engine.pipeline import DiagnosticPipeline  # noqa: E402
 from engine.reporting.diagnostic_skill import (  # noqa: E402
     build_diagnostic_skill_report,
@@ -27,13 +28,13 @@ def _load(path: Path) -> dict[str, Any]:
     return data
 
 
-def _write(path: Path, content: str) -> None:
+def _write(path: Path, content: str | dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
+    path.write_text(legacy_output(content), encoding="utf-8")
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = LegacyParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True, help="Client materials normalized as diagnostic input JSON.")
     parser.add_argument("--output", type=Path, help="Write the nine-section Markdown diagnostic report.")
     parser.add_argument("--json", type=Path, help="Write the GEO-BD Diagnostic Skill V1 JSON report.")
@@ -53,17 +54,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.output:
         _write(args.output, markdown)
     if args.json:
-        _write(args.json, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+        _write(args.json, report)
     if args.output or args.json or args.summary:
         score = report["geo_score"]
-        print(f"GEO-BD Diagnostic Skill V1.0: {report['company_status'].get('company_name') or 'UNKNOWN'}")
+        print(legacy_output(f"GEO-BD Diagnostic Skill V1.0: {report['company_status'].get('company_name') or 'UNKNOWN'}"))
         print(f"GEO Score: {score['total'] if score['total'] is not None else 'UNKNOWN'} {score['status']}")
         print(f"AI Cognition: {report['ai_cognition']['status']}")
         print(f"Query Coverage: {report['query_coverage']['status']}")
         print(f"Evidence: {report['evidence_trust']['score'] if report['evidence_trust']['score'] is not None else 'UNKNOWN'}")
         print(f"Next: {report['next_phase']['handoff']}")
     else:
-        print(markdown, end="")
+        print(legacy_output(markdown), end="")
     return 0
 
 

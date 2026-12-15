@@ -4,6 +4,7 @@
   "type": "object",
   "required": ["expertise", "experience", "authority", "trust", "total", "missing_assets"],
   "properties": {
+    "legacy_notice": {"type": "string", "enum": ["LEGACY / 非 Standard"]},
     "expertise": {"type": ["integer", "null"], "minimum": 0, "maximum": 25},
     "experience": {"type": ["integer", "null"], "minimum": 0, "maximum": 25},
     "authority": {"type": ["integer", "null"], "minimum": 0, "maximum": 25},

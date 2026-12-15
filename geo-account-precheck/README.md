@@ -155,18 +155,9 @@ python3 scripts/validate_diagnostic.py \
 
 这项兼容不表示旧输出符合新合同。
 
-## 当前入口
+## 客户初诊（Standard）
 
-当前 Python 入口和旧功能在阶段 0 保持不变：
-
-```bash
-python3 scripts/run_diagnostic.py \
-  --input tests/fixtures/sample_company.json \
-  --summary \
-  --offline
-```
-
-初始决策版入口（Standard 适配器）：
+在 `geo-account-precheck/` 目录运行以下命令。
 
 ```bash
 python3 scripts/run_initial_diagnostic.py \
@@ -179,7 +170,7 @@ python3 scripts/run_initial_diagnostic.py \
 只有平台、问句、带时区时间及回答原文/存档齐备时才引用其摘录，运营备注 `reason` 不作为 AI 原话。
 当前没有可信 AI 平台采集器，不能把输入文件升级为系统实测。
 
-自动前诊断入口：
+若已知官网，可以采集指定网页。
 
 ```bash
 python3 scripts/run_initial_diagnostic.py \
@@ -190,8 +181,11 @@ python3 scripts/run_initial_diagnostic.py \
 
 自动采集到的网页内容只作为 `OBSERVED` 证据；页面出现强负面关键词时只记录为待核验线索，未执行或未发现强信号的负面检查仍保持 `NOT_RUN`，不能据此输出“无负面”。
 
-兼容入口 `run_diagnosis.py`、`generate_precheck.py` 和旧 renderer 暂不删除。它们的
-输出不得作为标准合同示例。
+### 旧版兼容
+
+旧版命令仅供内部回归，需显式传入 `--legacy-ack`。Markdown 首行和 JSON 首字段
+`legacy_notice` 均标注 `LEGACY / 非 Standard`。输入模板保留原格式。
+详见[入口规则](../ARCHITECTURE.md#入口规则)。
 
 ## 测试
 

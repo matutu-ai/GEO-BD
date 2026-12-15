@@ -4,6 +4,7 @@
   "type": "object",
   "required": ["company_position", "current_stage", "prescriptions", "next_step", "boundary"],
   "properties": {
+    "legacy_notice": {"type": "string", "enum": ["LEGACY / 非 Standard"]},
     "company_position": {"type": "string"},
     "current_stage": {"type": "string"},
     "prescriptions": {

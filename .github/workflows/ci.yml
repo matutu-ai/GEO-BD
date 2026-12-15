@@ -1,0 +1,25 @@
+name: GEO-BD tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: geo-account-precheck
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pytest
+      - name: Standard product boundary
+        run: python -m pytest -q tests/test_product_boundary_contract.py
+      - name: Full regression including Legacy guards
+        run: python -m pytest -q

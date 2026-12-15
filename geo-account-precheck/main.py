@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
 
@@ -11,11 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from scripts.legacy_guard import LegacyParser  # noqa: E402
 from scripts.run_diagnostic import main as run_diagnostic  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = LegacyParser(description=__doc__)
     parser.add_argument(
         "--input",
         type=Path,
@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     return run_diagnostic(
         [
+            "--legacy-ack",
             "--input",
             str(args.input),
             "--offline",

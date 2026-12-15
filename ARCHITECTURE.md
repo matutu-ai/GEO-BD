@@ -47,25 +47,6 @@ Rust 平行实现（未纳入当前主链）
 
 ## 当前应该怎么运行
 
-### 日常验证 Legacy Python 主链
-
-```bash
-cd geo-account-precheck
-python3 scripts/run_diagnostic.py \
-  --input tests/fixtures/sample_company.json \
-  --summary \
-  --offline
-```
-
-### 验证 Standard 合同
-
-```bash
-cd geo-account-precheck
-python3 -m pytest -q tests/test_product_boundary_contract.py
-```
-
-这只验证合同、引用链和边界规则，不代表当前 Pipeline 已输出 Standard 合同。
-
 ### 运行初始优化判断
 
 ```bash
@@ -77,6 +58,15 @@ python3 scripts/run_initial_diagnostic.py \
 
 该入口输出是否建议优化、客户定位、负面内容状态和阻塞因素；Legacy Score 只作为输入背景，
 不作为客户主结论。
+
+### 验证 Standard 合同
+
+```bash
+cd geo-account-precheck
+python3 -m pytest -q tests/test_product_boundary_contract.py
+```
+
+这只验证合同、引用链和边界规则，不代表当前 Pipeline 已输出 Standard 合同。
 
 ### 运行全量回归
 
@@ -95,13 +85,29 @@ Standard 实现。正式纳入主链前，必须先完成 Golden Case、输出�
 
 | 入口 | 当前定位 | 是否 Standard |
 |---|---|---:|
-| `geo-account-precheck/scripts/run_diagnostic.py` | Python Legacy 主入口 | 否 |
 | `geo-account-precheck/scripts/run_initial_diagnostic.py` | Standard 初始优化判断适配器 | 是 |
+| `geo-account-precheck/scripts/run_diagnostic.py` | Python Legacy 主入口 | 否 |
+| `scripts/run_geo_bd_diagnostic.py` | Legacy V1 报告 | 否 |
 | `geo-account-precheck/main.py` | Legacy 兼容启动器 | 否 |
 | 根目录 `main.py` | Legacy 兼容启动器 | 否 |
+| `scripts/build_ai_learning_pack.py` | Legacy 报告再导出 | 否 |
 | `scripts/run_diagnosis.py` | 兼容别名 | 否 |
 | `scripts/generate_precheck.py` | 历史前置资料/报告工具 | 否 |
 | `geo-account-precheck-rs/` | 未跟踪平行实现 | 否 |
+
+### 内部回归（Legacy）
+
+```bash
+cd geo-account-precheck
+python3 scripts/run_diagnostic.py --legacy-ack \
+  --input tests/fixtures/sample_company.json \
+  --summary \
+  --offline
+```
+
+旧版诊断和再导出命令都要求完整的 `--legacy-ack`。省略时退出码为 2，不读取客户输入或写入报告。
+报告及终端摘要标注 `LEGACY / 非 Standard`。JSON 用首字段 `legacy_notice` 保留合法格式。
+旧版 Schema 允许读取没有标记的历史文件。不得把旧版结果当作客户初诊。
 
 ## 下一阶段的唯一收敛目标
 

@@ -4,6 +4,7 @@
   "type": "object",
   "required": ["company_position", "public_information_status", "ai_cognition_status", "core_problems", "current_stage"],
   "properties": {
+    "legacy_notice": {"type": "string", "enum": ["LEGACY / 非 Standard"]},
     "company_position": {"type": "string"},
     "public_information_status": {"type": "string"},
     "ai_cognition_status": {"type": "string"},

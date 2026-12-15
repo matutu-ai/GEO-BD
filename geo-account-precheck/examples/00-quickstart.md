@@ -1,61 +1,32 @@
-# GEO Diagnostic Engine 10 秒上手
+# 一页客户初诊（Standard）
 
-下面的文件都是虚拟示例，只能用来练习和熟悉字段，不能当真实客户诊断结果使用。
+以下命令均在 `geo-account-precheck/` 目录执行，使用模拟数据。
 
-## 1. 直接运行
-
-在 `geo-account-precheck/` 目录执行：
+## 1. 看结论
 
 ```bash
-python3 scripts/run_diagnostic.py \
-  --input examples/01-quickstart.json \
-  --output reports/quickstart.md \
-  --json reports/quickstart.json \
-  --needs-input reports/quickstart-needs.md \
-  --offline
+python3 scripts/run_initial_diagnostic.py --input examples/01-quickstart.json --offline
 ```
 
-终端会直接显示一屏摘要，不需要先打开完整报告：
+先看能否继续接洽、正式优化还缺什么，再核对企业定位、负面情况与 AI 记录。
+样例可以继续接洽，正式优化需要等待核验。未实测的项目保留未知状态。
 
-```text
-GEO Score: 75 COMPUTED
-Top P1: 提升信任基础与来源核验
-Evidence: 52/100
-Missing: founders、media、address、phone、social_accounts、reviews 等 7 项
-AI Test: COMPUTED（1 条）
-Next: 补充真实观察后，用同一批 Query 复测并 compare_reports
-```
-
-## 2. 只看摘要，不生成文件
+## 2. 导出并校验
 
 ```bash
-python3 scripts/run_diagnostic.py \
-  --input examples/01-quickstart.json \
-  --summary \
-  --offline
-```
-
-## 3. 校验结果
-
-```bash
+python3 scripts/run_initial_diagnostic.py \
+  --input examples/01-quickstart.json --offline \
+  --output reports/quickstart.md --json reports/quickstart.json
 python3 scripts/validate_diagnostic.py --input reports/quickstart.json
 ```
 
-## 4. 把示例换成真实客户
+`quickstart.md` 是一页初诊，`quickstart.json` 用于核对证据和判断。校验通过只说明结构符合合同。
 
-把 `company` 改成真实企业资料，把 `ai_observations` 换成真实 AI 回答，把
-`evidence` 和 `competitors` 换成带来源的记录。缺少的部分保持为空，引擎会输出
-`UNKNOWN / NOT_RUN / INSUFFICIENT_DATA`。
-
-## 5. 第二轮复测
-
-先跑完第一轮得到 `reports/quickstart.json`，再生成只保留静态企业资料的下一轮输入：
+## 3. 换成客户资料
 
 ```bash
-python3 scripts/prepare_round.py \
-  --from reports/quickstart.json \
-  --out inputs/round2.json
+python3 scripts/run_initial_diagnostic.py --company "示例自动化设备公司" --offline
 ```
 
-`prepare_round.py` 只复制公司资料和原始材料清单，会清空 AI 观察、竞品、Evidence 和指标，
-避免把上一轮检测数字当成下一轮结果。
+有官网时用 `--website` 指定网址，并将 `--offline` 换成 `--research-mode external`。
+保留核查来源、平台、原始问句和回答，供后续同题复测。请将客户资料与导出结果保存在仓库外或本地忽略目录中。

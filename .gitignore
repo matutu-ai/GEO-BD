@@ -1,7 +1,46 @@
+# Local notes, parallel implementation and export locations.
+/.handoff/
+/geo-account-precheck-rs/
 output/
+outputs/
+/reports/
+/geo-account-precheck/reports/*
+!/geo-account-precheck/reports/.gitkeep
+
+# Generated reports, even when exported to another directory.
+diagnostic.json
+diagnostic.md
+report.json
+executive.md
+operational.md
+technical.md
+geo_summary.md
+optimization_tasks.md
+optimization_tasks.json
+ai_diagnosis_summary.md
+ai_diagnosis_summary.json
+geo_prescription.md
+geo_prescription.json
+final_report.md
+!/geo-account-precheck/templates/final_report.md
+GEO_AI诊断报告.md
+企业定位分析.md
+GEO缺口地图.md
+EEAT评分报告.md
+竞争分析.md
+GEO优化处方.md
+ai_visibility.json
+eeat_score.json
+geo_gap.json
+growth_prescription.json
+growth_score.json
+ai_learning_pack.md
+ai_learning_pack.json
+*诊断报告.html
+*GEO优化方案.html
 
 # Local build and test artifacts.
-geo-account-precheck-rs/target/
 **/__pycache__/
 **/.pytest_cache/
 *.pyc
+.venv/

@@ -5,6 +5,7 @@
   "type": "object",
   "required": ["schema_version", "report_type", "company_status", "ai_cognition", "query_coverage", "evidence_trust", "competitor_gap", "geo_score", "geo_gaps", "priority_actions", "next_phase"],
   "properties": {
+    "legacy_notice": {"type": "string", "enum": ["LEGACY / 非 Standard"]},
     "schema_version": {"type": "string", "enum": ["1.0"]},
     "report_type": {"type": "string"},
     "company_status": {

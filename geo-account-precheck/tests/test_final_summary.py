@@ -68,7 +68,7 @@ class FinalSummaryAgentTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "output"
             result = subprocess.run(
-                [sys.executable, str(script), "--input", str(case), "--offline", "--report-level", "all", "--output", str(output)],
+                [sys.executable, str(script), "--legacy-ack", "--input", str(case), "--offline", "--report-level", "all", "--output", str(output)],
                 cwd=ROOT,
                 capture_output=True,
                 text=True,

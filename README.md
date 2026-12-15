@@ -1,6 +1,27 @@
 # GEO-BD
 
-GEO-BD 是企业 GEO 前诊断引擎，不是企业背调工具，也不是 GEO 执行系统。它的核心价值是：在正式优化前，先判断这家客户是否值得做、客户在 AI 中如何被理解，以及是否存在影响优化效果的负面或信任风险。
+企业 GEO 前诊断工具与 Codex Skill，核对客户定位、AI 认知和负面风险，给出合作与优化建议。
+
+## 快速开始（Standard）
+
+客户初诊只使用 `run_initial_diagnostic.py`。从仓库根目录进入 Python 项目，用模拟数据查看一页判断。
+
+```bash
+cd geo-account-precheck
+python3 scripts/run_initial_diagnostic.py --input tests/fixtures/sample_company.json --offline
+```
+
+样例结论是“可以继续接洽，暂缓正式 GEO 优化”。样例没有完成负面核查，也没有 AI 实测记录。
+
+只有公司名时，在同一目录运行以下命令。可将示例名称替换为客户全称。
+
+```bash
+python3 scripts/run_initial_diagnostic.py --company "示例自动化设备公司" --offline
+```
+
+已有官网时，用 `--website` 指定网址，使用 `--research-mode external` 代替 `--offline`。
+网页标题和描述可作为待核实的定位线索。当前工具不会自动发现官网、查询 AI 平台或完成全网负面核查。
+未核查时不能说“无负面”。[查看导出与校验示例](geo-account-precheck/examples/00-quickstart.md)。
 
 ## 唯一产品边界
 
@@ -79,7 +100,7 @@ Prescription ──→ Root Cause ID
 `geo-account-precheck/schemas/diagnostic-legacy.schema.json` 描述，不是标准合同。
 旧模块本阶段不删除、不迁移，下一阶段才允许断开。
 
-未跟踪的 `geo-account-precheck-rs/` 不属于本阶段范围，也不是标准实现来源。
+本地忽略的 `geo-account-precheck-rs/` 不属于本阶段范围，也不是标准实现来源。
 
 ## 阅读与验证
 
@@ -99,42 +120,12 @@ python3 -m pytest -q tests/test_product_boundary_contract.py
 python3 -m pytest -q
 ```
 
-核心代码位于 `geo-account-precheck/`。不得提交客户资料、生成报告或本地构建产物。
+GitHub Actions 在推送和拉取请求时执行这两条命令。第一条检查 Standard 合同，第二条也覆盖旧版兼容行为。
 
-## 入口纪律
+客户原始资料和自定义文件名的报告请放在仓库外或 `output/` 中。Git 已忽略常用导出文件名、交接笔记和本地 Rust 目录，无法凭文件名识别所有客户资料。
 
-当前唯一推荐的 Python 运行入口是：
+## 旧版兼容
 
-```bash
-cd geo-account-precheck
-python3 scripts/run_diagnostic.py \
-  --input tests/fixtures/sample_company.json \
-  --summary \
-  --offline
-```
-
-需要直接得到“是否建议进行 GEO 优化”的初始判断时，使用独立的 Standard 入口：
-
-```bash
-cd geo-account-precheck
-python3 scripts/run_initial_diagnostic.py \
-  --input tests/fixtures/sample_company.json \
-  --offline
-```
-
-只提供公司名称时可运行初诊；提供官网或公开来源 URL 后，页面标题和描述会作为观察证据，页面出现公司全称且有描述时形成待核实定位候选：
-
-```bash
-python3 scripts/run_initial_diagnostic.py \
-  --company "广东创意科技有限公司" \
-  --source-url "https://example.com" \
-  --research-mode external
-```
-
-当前入口不会自动发现官网或查询 AI 平台，也不会把未执行的行政、失信、质量或舆情核查改写为“无负面”。
-
-该入口优先输出 `RECOMMEND`、`CONDITIONAL` 或 `NOT_RECOMMENDED`，没有执行负面核查时，
-结论必须保持 `CONDITIONAL`。
-
-根目录 `main.py`、`geo-account-precheck/main.py` 和其他脚本均为 Legacy 兼容入口或
-辅助工具，不能据此判断 Standard 合同已经接入。Rust 目录也不是当前标准实现来源。
+`run_diagnostic.py`、`run_diagnosis.py`、`run_geo_bd_diagnostic.py`、`generate_precheck.py`、`build_ai_learning_pack.py` 和两处 `main.py` 仅供内部回归。
+运行时必须显式传入 `--legacy-ack`。报告开头标注 `LEGACY / 非 Standard`，不得用于客户交付。
+[查看兼容入口和回归命令](ARCHITECTURE.md#入口规则)。

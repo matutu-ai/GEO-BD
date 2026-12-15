@@ -19,6 +19,8 @@ LEGACY_SCHEMA = ROOT / "schemas" / "diagnostic-legacy.schema.json"
 
 
 def _run(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    if script == RUN_DIAGNOSTIC:
+        args = ("--legacy-ack", *args)
     return subprocess.run(
         [sys.executable, str(script), *args],
         cwd=ROOT,

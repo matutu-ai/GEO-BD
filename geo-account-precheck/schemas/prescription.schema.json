@@ -4,6 +4,7 @@
   "type": "object",
   "required": ["company", "current_status", "main_problem", "problems", "priority_actions", "priority_tasks", "recommended_actions", "30_days", "60_days", "90_days", "boundary"],
   "properties": {
+    "legacy_notice": {"type": "string", "enum": ["LEGACY / 非 Standard"]},
     "company": {"type": "string"},
     "current_status": {"type": "string"},
     "main_problem": {"type": "string"},

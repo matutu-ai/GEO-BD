@@ -92,7 +92,7 @@ class GrowthDiagnosisTest(unittest.TestCase):
     def test_main_entrypoint_generates_required_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             result = subprocess.run(
-                [sys.executable, str(ROOT / "main.py"), "--output", tmp],
+                [sys.executable, str(ROOT / "main.py"), "--legacy-ack", "--output", tmp],
                 cwd=ROOT,
                 capture_output=True,
                 text=True,
@@ -117,7 +117,7 @@ class GrowthDiagnosisTest(unittest.TestCase):
         repository_root = ROOT.parent
         with tempfile.TemporaryDirectory() as tmp:
             result = subprocess.run(
-                [sys.executable, str(repository_root / "main.py"), "--output", tmp],
+                [sys.executable, str(repository_root / "main.py"), "--legacy-ack", "--output", tmp],
                 cwd=repository_root,
                 capture_output=True,
                 text=True,
