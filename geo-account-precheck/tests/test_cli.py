@@ -214,6 +214,30 @@ class RunDiagnosticCliTest(unittest.TestCase):
         self.assertIsNone(metric["value"])
         self.assertIn("尚未执行真实 AI 基线观察", result.stdout)
 
+    def test_initial_card_carries_scan_log_and_severity_through_legacy_pipeline(self) -> None:
+        payload = {"company": {"name": "示例公司", "brands": ["示例牌"]},
+                   "negative_checks": [{"status": "not_found", "scope": "抽检"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "input.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            first = _run(RUN_INITIAL_DIAGNOSTIC, "--offline", "--input", str(path))
+            self.assertEqual(first.returncode, 0, first.stderr)
+            self.assertIn("已尝试核查", first.stdout)
+            self.assertIn("抽检", first.stdout)
+            payload["evidence"] = [
+                {"id": "R1", "entity": "示例公司", "category": "penalty", "severity": "CRITICAL",
+                 "source": "监管公示", "verified": True, "claim": "虚构测试处罚"},
+                {"id": "A1", "entity": "示例公司", "category": "strength",
+                 "source": "验收记录", "verified": True, "claim": "项目通过验收"},
+            ]
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            second = _run(RUN_INITIAL_DIAGNOSTIC, "--offline", "--input", str(path))
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertIn("暂不建议合作", second.stdout)
+            self.assertIn("监管公示", second.stdout)
+            self.assertIn("项目通过验收", second.stdout)
+            self.assertNotIn("确认合作范围", second.stdout)
+
     def test_validate_detects_invalid_report(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             report_path = Path(tmp) / "bad.json"

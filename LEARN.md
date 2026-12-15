@@ -42,7 +42,7 @@ Reporting。阶段 0 不以旧 Pipeline 输出作为标准合同样例。
 | Prescriptions | 引用 Root Cause 开能力处方 | 生成关键词、内容或运营排期 |
 | Report Projection | 投影客户定位与负面内容诊断 | 重算、生成 Gap、展示内部技术结构 |
 
-当前初诊版优先回答两件事：客户核心定位，以及是否存在有证据支持的负面内容。深度版
+初诊先给合作判断和负面情况，再用定位、实力、特色及 AI 观察说明优化方向。深度版
 须在真实 AI 采样与核查记录具备后另行编制，当前程序未实现自动深度报告。负面内容必须展示
 判断状态、来源、平台、时间和严重性；没有执行核查时只能输出 `NOT_RUN` 或
 `INSUFFICIENT_DATA`。Facts、Evidence、Measurements、Judgments、Root Causes 和

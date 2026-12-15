@@ -202,6 +202,8 @@
 }
 ```
 
+初诊在 `customer_positioning` 中增加可选的 `brands` 和 `insights`，兼容旧版输入。后者包含 `strength`、`differentiator`、`geo_opportunity`。每项保留面向客户的 summary、指向已有 Fact 的 source_ids 和可选 source_url。对应 Judgment 保存依据。仅有原始回答时才逐字对照所选品牌、产品或服务，不把文字缺失当作推荐缺失。
+
 当前 Standard 程序的 Projection 是初诊版唯一用户可见机器结果，固定为：是否建议 GEO 优化、客户核心定位、负面内容判断、
 负面内容证据、阻塞因素和 3—5 条关键依据。优化决策必须区分 `RECOMMEND`、`CONDITIONAL`
 和 `NOT_RECOMMENDED`；负面内容判断必须区分已确认、待核验、已核查未发现、未执行和数据不足。

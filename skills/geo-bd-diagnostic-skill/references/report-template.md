@@ -1,31 +1,28 @@
 # 做前初诊版｜客户初始定位判断
 
-> 最终用户报告控制在一页左右。只投影标准诊断合同中的既有结论，不在模板层新增判断。
+**{{ customer_name }} · {{ cooperation_decision.recommendation }}**
 
-合作建议：{{ cooperation_decision.recommendation }}；{{ cooperation_decision.geo_status }}
+{{ cooperation_decision.geo_status }}
 
-主体核对：{{ customer_positioning.identity_summary }}
-
-定位状态：{{ customer_positioning.status }}
-
-初步定位：{{ customer_positioning.one_sentence }}
-
-定位依据：{{ customer_positioning.source_urls }}
-
-AI 当前理解：{{ cooperation_decision.ai_positioning.summary }}
-
-交叉判断：{{ customer_positioning.ai_comparison }}
-
-训练前建议：{{ customer_positioning.training_guidance }}
-
-负面情况：{{ negative_content_assessment.summary }}
-
-待确认：{{ cooperation_decision.next_actions }}
+**负面情况**　{{ negative_content_assessment.summary }}
 
 {{ negative_content_assessment.findings }}
 
-> 有负面线索时列出来源、平台、时间和严重性；没有核查只能写“尚未核查”或“证据不足”。
+## 企业定位
 
-> 只有名称、主体待核实或负面核查不足时，合作建议为“可以继续接洽，暂缓正式 GEO 优化”；AI 无真实原始回答时写“未实测”。这个判断不等于已发现负面，也不等于客户不值得合作。
+- 主体与品牌　{{ customer_positioning.identity_summary }} {{ customer_positioning.brands }}
+- 初步定位　{{ customer_positioning.one_sentence }} {{ customer_positioning.source_urls }}
+- 客户与场景　{{ customer_positioning.main_customers }} {{ customer_positioning.main_scenarios }}
+- 企业实力　{{ customer_positioning.insights.strength.summary }}
+- 差异化线索　{{ customer_positioning.insights.differentiator.summary }}
 
-> 资料达到深度诊断的实测门槛且用户需要展开时，另按 [deep-report-template.md](deep-report-template.md) 编制；本页不展示推演评分。
+## GEO 优化判断
+
+- AI 当前理解　{{ cooperation_decision.ai_positioning.summary }}
+- 交叉判断　{{ customer_positioning.ai_comparison }}
+- 优化机会　{{ customer_positioning.insights.geo_opportunity.summary }}
+- 训练前建议　{{ customer_positioning.training_guidance }}
+
+**待确认**　{{ cooperation_decision.next_actions }}
+
+> 使用中文状态，保留一页。只展示已有判断，按需附 source_url。每条负面标明核实状态、来源、平台、时间和严重性。缺资料时明确待核实，未实测时不评价 AI 排名。仅在实测与核查记录齐备后按需使用[深度版模板](deep-report-template.md)。

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from engine.standard_projection import build_standard_contract, render_initial_report
 from engine.validation.schema_validator import validate_against_schema_file
+from test_product_boundary_contract import contract_integrity_errors
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -285,21 +286,81 @@ class StandardProjectionTest(unittest.TestCase):
                 }
             ]
         }
+        lead = build_standard_contract(diagnostic)["report_projection"]
+        self.assertEqual(lead["negative_content_assessment"]["assessment"], "POTENTIAL_NEGATIVE")
+        diagnostic["evidence_graph"]["items"][0]["entity"] = "示例企业"
         contract = build_standard_contract(diagnostic)
         projection = contract["report_projection"]
 
         self.assertEqual(validate_against_schema_file(contract, SCHEMA_PATH), [])
+        self.assertEqual(contract_integrity_errors(contract), [])
+        self.assertNotIn("进入 GEO 优化准备", render_initial_report(contract))
         self.assertEqual(projection["negative_content_assessment"]["assessment"], "CONFIRMED_NEGATIVE")
         self.assertEqual(projection["optimization_decision"]["recommendation"], "NOT_RECOMMENDED")
 
-    def test_explicit_clear_scan_can_recommend_optimization(self) -> None:
+    def test_scan_label_alone_cannot_clear_risk(self) -> None:
         diagnostic = _diagnostic(negative_checks=[{"status": "no_confirmed_negative"}])
-        contract = build_standard_contract(diagnostic)
+        projection = build_standard_contract(diagnostic)["report_projection"]
+        self.assertEqual(projection["negative_content_assessment"]["assessment"], "INSUFFICIENT_DATA")
+        self.assertEqual(projection["cooperation_decision"]["recommendation"], "CONDITIONAL")
+
+    def test_passing_batch_does_not_create_a_penalty_or_clear_the_company(self) -> None:
+        diagnostic = _diagnostic(negative_checks=[{"scope": "部分批次抽检", "status": "insufficient_data"}])
+        diagnostic["evidence_graph"]["items"] = [{
+            "id": "A1", "category": "quality", "entity": "示例企业", "claim": "本批次抽检合格",
+            "source": "示例抽检公示", "verified": True, "result": "pass",
+        }]
+        assessment = build_standard_contract(diagnostic)["report_projection"]["negative_content_assessment"]
+        self.assertEqual(assessment["findings"], [])
+        self.assertEqual(assessment["assessment"], "INSUFFICIENT_DATA")
+        self.assertIn("部分批次抽检", assessment["summary"])
+
+    def test_clear_scan_still_requires_identity_and_ai_record(self) -> None:
+        diagnostic = _diagnostic(negative_checks=[{
+            "status": "no_confirmed_negative", "source": "示例监管档案",
+            "scope": "行政处罚", "checked_at": "2026-12-14",
+        }])
+        diagnostic["evidence_graph"]["items"] = [{
+            "id": "I1", "category": "identity", "entity": "示例企业", "claim": "主体信息一致",
+            "source": "登记档案", "verified": True,
+        }]
+        answer = [{"observation_mode": "provided", "platform": "测试平台", "query": "主营业务",
+                   "observed_at": "2026-12-14T10:00:00+08:00", "raw_response": "提供工业服务。"}]
+        self.assertEqual(build_standard_contract(diagnostic)["report_projection"]["cooperation_decision"]
+                         ["recommendation"], "CONDITIONAL")
+        contract = build_standard_contract(diagnostic, ai_observations=answer)
         projection = contract["report_projection"]
 
         self.assertEqual(validate_against_schema_file(contract, SCHEMA_PATH), [])
         self.assertEqual(projection["negative_content_assessment"]["assessment"], "NO_CONFIRMED_NEGATIVE")
         self.assertEqual(projection["optimization_decision"]["recommendation"], "RECOMMEND")
+        self.assertIn("首条回答未直接写出「系统集成」", render_initial_report(contract))
+        diagnostic["meta"] = {"fact_constraints": {"identity_status": "AMBIGUOUS"}}
+        ambiguous = build_standard_contract(diagnostic, ai_observations=answer)["report_projection"]
+        self.assertEqual(ambiguous["cooperation_decision"]["recommendation"], "CONDITIONAL")
+
+    def test_insights_keep_competitors_claims_and_verified_sources_separate(self) -> None:
+        diagnostic = _diagnostic()
+        source = {"entity": "示例企业", "verified": True, "source": "https://example.org/record"}
+        diagnostic["evidence_graph"]["items"] = [
+            {**source, "id": "A1", "entity": "同名其他公司", "category": "strength", "claim": "无关资质"},
+            {**source, "id": "A2", "category": "strength", "claim": "项目通过验收"},
+            {**source, "id": "D1", "category": "technology", "claim": "行业首创"},
+            {**source, "id": "D2", "category": "technology", "claim": "双温控制", "verified": False},
+        ]
+        contract = build_standard_contract(diagnostic)
+        self.assertEqual(validate_against_schema_file(contract, SCHEMA_PATH), [])
+        self.assertEqual(contract_integrity_errors(contract), [])
+        insights = contract["report_projection"]["customer_positioning"]["insights"]
+        self.assertEqual(insights["strength"]["source_ids"], ["FACT-evidence-A2"])
+        self.assertIn("待核实", insights["differentiator"]["summary"])
+        report = render_initial_report(contract)
+        self.assertIn("双温控制", report)
+        self.assertIn("https://example.org/record", report)
+        self.assertNotIn("行业首创", report)
+        self.assertNotIn("无关资质", report)
+        self.assertIn("未实测", report)
+        self.assertNotIn("首条回答", report)
 
 
 if __name__ == "__main__":

@@ -202,6 +202,16 @@
       },
       "additionalProperties": false
     },
+    "positioning_insight": {
+      "type": "object",
+      "required": ["summary", "source_ids"],
+      "properties": {
+        "summary": {"type": "string", "minLength": 1, "maxLength": 180},
+        "source_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^FACT-[A-Za-z0-9._-]+$"}},
+        "source_url": {"type": "string", "pattern": "^https?://"}
+      },
+      "additionalProperties": false
+    },
     "report_projection": {
       "type": "object",
       "required": [
@@ -227,6 +237,17 @@
             "core_business": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
             "main_customers": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
             "main_scenarios": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
+            "brands": {"type": "array", "maxItems": 2, "items": {"type": "string"}},
+            "insights": {
+              "type": "object",
+              "required": ["strength", "differentiator", "geo_opportunity"],
+              "properties": {
+                "strength": {"$ref": "#/definitions/positioning_insight"},
+                "differentiator": {"$ref": "#/definitions/positioning_insight"},
+                "geo_opportunity": {"$ref": "#/definitions/positioning_insight"}
+              },
+              "additionalProperties": false
+            },
             "identity_summary": {"type": "string", "minLength": 1, "maxLength": 180},
             "source_urls": {"type": "array", "maxItems": 3, "items": {"type": "string"}},
             "ai_comparison": {"type": "string", "minLength": 1, "maxLength": 240},
@@ -372,6 +393,7 @@
         "severity": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]},
         "status": {"$ref": "#/definitions/status"},
         "platform": {"type": ["string", "null"]},
+        "source": {"type": ["string", "null"]},
         "published_at": {"type": ["string", "null"]},
         "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true}
       },

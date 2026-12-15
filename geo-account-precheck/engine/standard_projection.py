@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from .common import is_unknown, listify
+from .positioning_insights import brief, positioning_insights
 
 
 DECISION_LABELS = {
@@ -68,6 +69,8 @@ def build_standard_contract(
 
     company = diagnostic.get("company") or {}
     raw = company.get("raw") if isinstance(company.get("raw"), dict) else {}
+    constraints = (diagnostic.get("meta") or {}).get("fact_constraints") or raw.get("constraints") or {}
+    identity_status = str(constraints.get("identity_status") or raw.get("identity_status") or "UNKNOWN").upper()
     input_observations = ai_observations if ai_observations is not None else raw.get("ai_observations") or []
     traceable_observations = _traceable_ai_observations(input_observations)
     candidate_count = sum(
@@ -128,6 +131,12 @@ def build_standard_contract(
         "customers": company.get("customers") or raw.get("customers"),
         "locations": company.get("locations") or raw.get("locations"),
         "website": raw.get("website"),
+        "brands": raw.get("brands"),
+        "cases": raw.get("cases"),
+        "certificates": raw.get("certificates"),
+        "patents": raw.get("patents"),
+        "differentiators": raw.get("differentiators"),
+        "application_scenarios": raw.get("application_scenarios"),
     }
     field_fact_ids: dict[str, str] = {}
     for field, value in field_values.items():
@@ -144,11 +153,24 @@ def build_standard_contract(
                 "customers": "主要客户",
                 "locations": "地域",
                 "website": "客户提供网址",
+                "brands": "品牌",
+                "cases": "交付案例",
+                "certificates": "资质",
+                "patents": "专利",
+                "differentiators": "特色线索",
+                "application_scenarios": "业务场景",
             }[field],
             values if len(values) > 1 else values[0],
             source_ids=[f"SOURCE-input-{field}"],
         )
 
+    ai_ids = [
+        add_fact(f"FACT-ai-answer-{index}", "客户提供的 AI 回答", item,
+                 source_ids=[f"SOURCE-ai-answer-{index}"])
+        for index, item in enumerate(traceable_observations, 1)
+    ]
+    business_evidence = []
+    identity_ids = []
     evidence_fact_ids: list[str] = []
     evidence_ids: list[str] = []
     negative_evidence: list[dict[str, Any]] = []
@@ -158,23 +180,30 @@ def build_standard_contract(
         claim = str(item.get("claim") or "").strip()
         if not claim:
             continue
-        source = str(item.get("source") or "").strip()
+        entity = str(item.get("entity") or "").strip()
+        if entity and entity != name:
+            continue
+        source = str(item.get("source_url") or item.get("source") or "").strip()
+        verified = bool(item.get("verified") is True and source and entity == name
+                        and not item.get("conflicts_with"))
+        category = str(item.get("category") or "").strip().lower()
         source_id = f"SOURCE-evidence-{evidence_id}"
         fact_id = add_fact(
             f"FACT-evidence-{evidence_id}",
             "公开证据主张",
             claim,
             status=(
-                "VERIFIED" if item.get("verified") and source
+                "VERIFIED" if verified
                 else "OBSERVED" if source and (
                     evidence_id in observed_evidence_ids or str(item.get("status") or "").upper() == "OBSERVED"
                 )
                 else "PROVIDED"
             ),
             source_ids=[source_id],
+            notes=source or None,
         )
         evidence_fact_ids.append(fact_id)
-        verification_status = "VERIFIED" if item.get("verified") and source else "INSUFFICIENT_DATA" if source else "UNKNOWN"
+        verification_status = "VERIFIED" if verified else "INSUFFICIENT_DATA" if source else "UNKNOWN"
         evidence_verification.append(
             {
                 "id": f"EVID-{evidence_id}",
@@ -187,9 +216,18 @@ def build_standard_contract(
             }
         )
         evidence_ids.append(f"EVID-{evidence_id}")
-        category = str(item.get("category") or "").strip().lower()
-        if category in NEGATIVE_CATEGORIES or "negative" in claim.lower() or "负面" in claim:
-            negative_evidence.append({**item, "fact_id": fact_id, "evidence_id": f"EVID-{evidence_id}"})
+        record = {**item, "category": category, "verified": verified, "claim": claim, "source": source,
+                  "fact_id": fact_id, "evidence_id": f"EVID-{evidence_id}"}
+        if category == "quality" and item.get("result") in {"pass", "合格"} and not item.get("negative_signal"):
+            continue  # A passing batch supports neither a negative finding nor an all-clear.
+        if category in NEGATIVE_CATEGORIES or item.get("negative_signal"):
+            negative_evidence.append(record)
+        elif category == "evidence" and ("negative" in claim.lower() or "负面" in claim):
+            negative_evidence.append({**record, "verified": False})
+        elif category == "identity" and verified:
+            identity_ids.append(fact_id)
+        elif entity == name and source:
+            business_evidence.append(record)
 
     negative_values = listify(raw.get("negative_information"))
     negative_fact_ids: list[str] = []
@@ -205,19 +243,30 @@ def build_standard_contract(
 
     negative_checks = diagnostic.get("negative_checks") or company.get("negative_checks") or raw.get("negative_checks") or []
     negative_checks = negative_checks if isinstance(negative_checks, list) else []
+    negative_checks = [item for item in negative_checks if isinstance(item, dict)]
+    check_ids = [
+        add_fact(f"FACT-check-{index}", "负面核查记录", item, source_ids=[f"SOURCE-check-{index}"])
+        for index, item in enumerate(negative_checks, 1)
+    ]
     assessment, negative_status, findings, negative_source_ids = _negative_assessment(
         negative_values,
         negative_evidence,
         negative_checks,
         negative_fact_ids,
-        base_fact_id,
+        check_ids or [base_fact_id],
     )
 
+    if identity_status not in {"AMBIGUOUS", "POSSIBLE_MATCH"}:
+        identity_status = "VERIFIED" if identity_ids else "UNKNOWN"
+    identity_fact = add_fact("FACT-identity-review", "主体核对状态", identity_status,
+                             status="UNKNOWN" if identity_status == "UNKNOWN" else "PROVIDED",
+                             source_ids=["SOURCE-input-identity"])
     public_candidate = raw.get("public_positioning") if isinstance(raw.get("public_positioning"), dict) else {}
     candidate_evidence = next(
         (
             item for item in evidence_items
-            if str(item.get("id") or "") == str(public_candidate.get("evidence_id") or "")
+            if (not item.get("entity") or item["entity"] == name)
+            and str(item.get("id") or "") == str(public_candidate.get("evidence_id") or "")
             and str(item.get("source_url") or item.get("source") or "") == str(public_candidate.get("source_url") or "")
             and str(public_candidate.get("summary") or "") in str(item.get("claim") or "")
         ),
@@ -240,6 +289,10 @@ def build_standard_contract(
     position_source_ids = list(
         dict.fromkeys(
             [
+                identity_fact,
+                *identity_ids,
+                field_fact_ids.get("brands"),
+                field_fact_ids.get("application_scenarios"),
                 field_fact_ids.get("business"),
                 field_fact_ids.get("industry"),
                 field_fact_ids.get("products"),
@@ -264,13 +317,19 @@ def build_standard_contract(
     position_status = "INFERRED" if business and has_offer and has_audience_or_context else "INSUFFICIENT_DATA"
     if position_status == "INFERRED":
         one_sentence = f"{name}是一家{business}企业"
+        if products or services:
+            one_sentence += "，主要提供" + "、".join(_dedupe(products + services)[:3])
     elif business:
-        one_sentence = f"{name}初步可定位为{business}企业，但服务对象和应用场景尚待核实"
+        offers = "、".join(_dedupe(products + services)[:3])
+        detail = f"，产品或服务包括{offers}" if offers else ""
+        one_sentence = f"{name}初步可定位为{business}企业{detail}，服务对象和应用场景尚待核实"
     elif public_summary:
         one_sentence = f"公开页面对{name}的描述：{public_summary[:100]}"
     else:
         one_sentence = f"{name}的核心业务尚待进一步核实"
 
+    brands = _dedupe(listify(field_values.get("brands")))[:2]
+    one_sentence = brief(one_sentence, 155)
     measurements: list[dict[str, Any]] = []
     evidence_score = (diagnostic.get("scores") or {}).get("evidence_score")
     if isinstance(evidence_score, (int, float)) and evidence_fact_ids:
@@ -332,12 +391,13 @@ def build_standard_contract(
                 "value": coverage.get("score"),
                 "unit": "percent",
                 "status": "PROVIDED",
-                "fact_ids": [base_fact_id],
+                "fact_ids": ai_ids,
                 "evidence_ids": [],
                 "basis": "输入记录带平台、问句、时间和回答存档，但来源尚未独立核验。",
             }
         )
 
+    negative_fact_refs = [ref for ref in negative_source_ids if ref.startswith("FACT-")]
     judgments = [
         {
             "id": "JUDGMENT-customer-positioning",
@@ -352,19 +412,23 @@ def build_standard_contract(
             "id": "JUDGMENT-negative-content",
             "statement": _negative_judgment_statement(assessment),
             "status": "INFERRED",
-            "source_fact_ids": negative_source_ids or position_source_ids,
+            "source_fact_ids": negative_fact_refs or position_source_ids,
             "source_metric_ids": [],
             "basis": "根据负面信息输入、负面证据记录和负面核查状态形成判断。",
             "confidence": 0.9 if assessment == "CONFIRMED_NEGATIVE" else 0.5,
         },
     ]
 
+    insights = positioning_insights(facts, business_evidence, judgments, position_source_ids,
+                                    assessment, traceable_observations, ai_ids, identity_status)
     decision = _optimization_decision(
         assessment,
         position_status,
         findings,
         negative_source_ids or position_source_ids,
         position_source_ids,
+        identity_status,
+        ai_ids,
     )
     decision_source_ids = list(dict.fromkeys(decision["source_ids"]))
     judgments.append(
@@ -438,7 +502,7 @@ def build_standard_contract(
         basis.append({"statement": "当前资料量不足，结论需在补充核查后复评。", "source_ids": [base_fact_id]})
 
     ai_positioning = _ai_positioning(
-        raw, traceable_observations, candidate_count, position_source_ids or [base_fact_id]
+        raw, traceable_observations, candidate_count, ai_ids or position_source_ids
     )
     if public_summary:
         identity_summary = "公开页面出现客户全称，页面与公司主体的归属仍待核实。"
@@ -448,6 +512,14 @@ def build_standard_contract(
         training_guidance = "缺少可核对的业务定位，暂缓写入训练资料。"
     if business and not public_summary:
         training_guidance = "客户提供的业务资料可作定位候选；核对公开来源后再写入训练资料。"
+    if identity_status == "VERIFIED":
+        identity_summary = "已有与客户全称对应的主体核验记录。"
+        training_guidance = "仅采用已核对的业务事实，产品特色和比较性说法需单独举证。"
+    elif identity_status == "AMBIGUOUS":
+        identity_summary = "名称或主体存在歧义，品牌归属待核实。"
+        training_guidance = "暂缓写入训练资料，先排除同名或关联企业。"
+    if assessment == "CONFIRMED_NEGATIVE":
+        training_guidance = "先核对负面事件和处理结果，暂缓写入推广资料。"
     if ai_positioning["status"] in {"NOT_RUN", "INSUFFICIENT_DATA", "PROVIDED"}:
         ai_comparison = (
             "当前仅有客户提供的 AI 资料，尚未独立核验，暂不能判断定位是否准确。"
@@ -465,7 +537,7 @@ def build_standard_contract(
         assessment,
         position_status,
         ai_positioning,
-        raw,
+        identity_status,
         base_fact_id,
         position_source_ids or [base_fact_id],
         negative_source_ids or position_source_ids or [base_fact_id],
@@ -496,6 +568,8 @@ def build_standard_contract(
                 "one_sentence": one_sentence,
                 "core_business": core_business,
                 "main_customers": customers[:5],
+                "brands": brands,
+                "insights": insights,
                 "main_scenarios": scenarios[:5],
                 "identity_summary": identity_summary,
                 "source_urls": [public_url] if public_url else [],
@@ -506,7 +580,7 @@ def build_standard_contract(
             "negative_content_assessment": {
                 "status": negative_status,
                 "assessment": assessment,
-                "summary": _negative_summary(assessment, findings),
+                "summary": _negative_summary(assessment, findings, negative_checks),
                 "findings": findings[:5],
                 "source_ids": negative_source_ids or position_source_ids,
             },
@@ -536,41 +610,50 @@ def render_initial_report(contract: dict[str, Any]) -> str:
         ),
         "待核实企业",
     )
+    insights = positioning.get("insights", {})
     lines = [
         "# 客户初始定位判断",
         "",
-        f"客户：{company_name}",
-        f"合作建议：{COOPERATION_LABELS[cooperation['recommendation']]}；{GEO_STATUS_LABELS[cooperation['geo_status']]}。",
-        f"主体核对：{positioning.get('identity_summary') or '企业主体与公开来源的关系待核实。'}",
-        f"定位状态：{POSITIONING_LABELS.get(positioning['status'], '定位待核实')}",
-        f"初步定位：{positioning['one_sentence']}",
-        f"定位依据：{(positioning.get('source_urls') or [None])[0] or '尚无与客户主体对应的公开业务来源；若有业务描述，目前仅来自客户输入。'}",
-        f"AI 当前理解：{cooperation['ai_positioning']['summary']}",
-        f"交叉判断：{positioning.get('ai_comparison') or '客户定位与 AI 认知尚待对照。'}",
-        f"训练前建议：{positioning.get('training_guidance') or '核对主体及业务定位后再写入训练资料。'}",
-        f"负面情况：{_customer_negative_summary(negative)}",
+        f"**{company_name}**",
+        "",
+        f"**合作建议：{COOPERATION_LABELS[cooperation['recommendation']]}；{GEO_STATUS_LABELS[cooperation['geo_status']]}。**",
+        "",
+        f"负面情况：{negative['summary']}",
     ]
-    lines.extend(["", "待确认："])
+    for finding in negative["findings"][:3]:
+        label = "已确认" if finding["status"] == "VERIFIED" else "待核实"
+        level = {"LOW": "低", "MEDIUM": "中", "HIGH": "高", "CRITICAL": "重大"}[finding["severity"]]
+        meta = " · ".join(filter(None, [label, level, finding.get("platform"), finding.get("published_at")]))
+        source = finding.get("source") or ""
+        link = f" [查看依据]({source})" if source.startswith(("http://", "https://")) else ""
+        if source and not link:
+            meta += f" · {brief(source, 32)}"
+        lines.append(f"- {meta}｜{brief(finding['description'])}{link}")
+    lines.extend(["", "## 企业定位", "",
+                  f"- 主体核对：{positioning.get('identity_summary') or '待核实'}",
+                  f"- 定位状态：{POSITIONING_LABELS.get(positioning['status'], '定位待核实')}",
+                  f"- 初步定位：{positioning['one_sentence']}"])
+    for label, key in (("品牌线索", "brands"), ("服务对象", "main_customers"), ("业务场景", "main_scenarios")):
+        if positioning.get(key):
+            lines.append(f"- {label}：{brief('、'.join(positioning[key]))}")
+    for url in positioning.get("source_urls", []):
+        lines.append(f"- 定位依据：<{url}>")
+    for key, label in (("strength", "企业实力"), ("differentiator", "差异化线索")):
+        if key in insights:
+            item = insights[key]
+            link = f" [查看依据]({item['source_url']})" if item.get("source_url") else ""
+            lines.append(f"- {label}：{item['summary']}{link}")
+    lines.extend(["", "## GEO 优化判断", "", f"- AI 当前理解：{cooperation['ai_positioning']['summary']}"])
+    if positioning.get("ai_comparison") and cooperation["ai_positioning"]["status"] != "NOT_RUN":
+        lines.append(f"- 交叉判断：{positioning['ai_comparison']}")
+    if "geo_opportunity" in insights:
+        lines.append(f"- 优化机会：{insights['geo_opportunity']['summary']}")
+    if positioning.get("training_guidance"):
+        lines.append(f"- 训练前建议：{positioning['training_guidance']}")
+    lines.extend(["", "**待确认：**", ""])
     lines.extend(f"- {item['action']}" for item in cooperation["next_actions"][:3])
 
-    if negative["findings"]:
-        lines.extend(["", "负面线索："])
-        lines.extend(f"- {finding['title']}：{finding['description']}" for finding in negative["findings"][:3])
-
     return "\n".join(lines).rstrip() + "\n"
-
-
-def _customer_negative_summary(negative: dict[str, Any]) -> str:
-    assessment = negative["assessment"]
-    if assessment == "CONFIRMED_NEGATIVE":
-        return f"已确认负面。{negative['summary']}"
-    if assessment == "POTENTIAL_NEGATIVE":
-        return f"存在待核验负面线索。{negative['summary']}"
-    if assessment == "NO_CONFIRMED_NEGATIVE":
-        return "已完成核查，未发现已确认负面。"
-    if assessment == "INSUFFICIENT_DATA":
-        return "已尝试核查，但现有证据不足。"
-    return "尚未完成负面核查，不能判断是否存在负面。"
 
 
 def _traceable_ai_observations(observations: Any) -> list[dict[str, Any]]:
@@ -617,13 +700,13 @@ def _ai_positioning(
         summary = f"客户提供 {len(observations)} 条带来源的 AI 回答（待核验）；{detail}"
     elif supplied_summary:
         status = "PROVIDED"
-        summary = f"客户提供的 AI 定位摘要（待核实）：{supplied_summary}"
+        summary = f"客户提供的 AI 定位摘要（待核实）：{brief(supplied_summary, 150)}"
     elif candidate_count:
         status = "INSUFFICIENT_DATA"
         summary = "已提供 AI 观察线索，但缺少平台、问句、时间或原始回答存档，暂不能确认当前 AI 定位。"
     else:
         status = "NOT_RUN"
-        summary = "尚未执行真实 AI 基线观察，当前无法确认 AI 如何定位该客户。"
+        summary = "尚未执行真实 AI 基线观察（未实测）。"
     return {"status": status, "summary": summary, "source_ids": list(dict.fromkeys(source_ids))}
 
 
@@ -632,7 +715,7 @@ def _cooperation_decision(
     assessment: str,
     position_status: str,
     ai_positioning: dict[str, Any],
-    raw: dict[str, Any],
+    identity_status: str,
     base_fact_id: str,
     position_source_ids: list[str],
     negative_source_ids: list[str],
@@ -651,8 +734,6 @@ def _cooperation_decision(
     source_ids = list(dict.fromkeys((decision.get("source_ids") or []) + position_source_ids + negative_source_ids))
     blockers = list(decision.get("blocking_factors") or [])
     next_actions: list[dict[str, Any]] = []
-    constraints = raw.get("constraints") if isinstance(raw.get("constraints"), dict) else {}
-    identity_status = str(constraints.get("identity_status") or raw.get("identity_status") or "").upper()
 
     if identity_status in {"POSSIBLE_MATCH", "AMBIGUOUS"}:
         blockers.append(
@@ -681,7 +762,7 @@ def _cooperation_decision(
     if position_status != "INFERRED" and identity_status not in {"", "UNKNOWN", "POSSIBLE_MATCH", "AMBIGUOUS"}:
         next_actions.append(
             {
-                "action": "确认主营业务、主要产品或服务及目标客户",
+                "action": "确认主推产品或服务、目标客户及采购场景",
                 "reason": "形成后续训练可核对的一句话定位",
                 "source_ids": position_source_ids,
             }
@@ -691,7 +772,7 @@ def _cooperation_decision(
         next_actions.append(
             {
                 "action": "完成行政、失信和产品质量专项核查",
-                "reason": "当前负面状态尚未达到可以直接承诺优化的证据标准",
+                "reason": "核实负面线索的来源、主体和影响范围",
                 "source_ids": negative_source_ids,
             }
         )
@@ -705,7 +786,14 @@ def _cooperation_decision(
             }
         )
 
-    if not next_actions:
+    if assessment == "CONFIRMED_NEGATIVE":
+        next_actions = [{"action": "复核已确认负面的影响和处理结果，再决定是否继续接洽",
+                         "reason": "已确认的风险优先于推广机会", "source_ids": negative_source_ids}]
+    elif ai_positioning["status"] == "PROVIDED":
+        next_actions.append({"action": "核对 AI 回答原文、平台、时间及对应问句",
+                             "reason": "区分提供的资料与独立实测", "source_ids": ai_positioning["source_ids"]})
+
+    if recommendation == "PROCEED":
         next_actions.append(
             {
                 "action": "确认合作范围并进入 GEO 优化准备",
@@ -723,11 +811,11 @@ def _cooperation_decision(
             unique_blockers.append(item)
 
     if recommendation == "PROCEED":
-        summary = "客户具备继续合作和进入正式 GEO 优化的基础，当前未识别到必须先解决的阻塞因素。"
+        summary = "已有主体、定位、负面核查与 AI 记录，可核对原始材料并确认合作范围。"
     elif recommendation == "DO_NOT_PROCEED":
         summary = "当前存在较高合作风险，暂不建议承接正式 GEO 优化项目。"
     elif recommendation == "CONDITIONAL":
-        summary = "当前仅适合继续了解客户；关键主体、负面或定位问题核验完成前，不宜承诺 GEO 优化效果。"
+        summary = "可以继续接洽，暂缓正式 GEO 优化。" + decision["summary"]
     else:
         summary = "当前缺少可核对的业务定位，先确认客户主体和主营业务，再判断是否适合合作或进入 GEO 优化。"
 
@@ -748,10 +836,12 @@ def _negative_assessment(
     negative_evidence: list[dict[str, Any]],
     negative_checks: list[dict[str, Any]],
     negative_fact_ids: list[str],
-    base_fact_id: str,
+    check_ids: list[str],
 ) -> tuple[str, str, list[dict[str, Any]], list[str]]:
     if negative_evidence:
         findings = [_finding_from_evidence(item) for item in negative_evidence]
+        findings.sort(key=lambda row: (row["status"] == "VERIFIED",
+                                      row["severity"] in {"HIGH", "CRITICAL"}), reverse=True)
         sources = list(dict.fromkeys([item["fact_id"] for item in negative_evidence] + [item["evidence_id"] for item in negative_evidence]))
         if any(item.get("verified") for item in negative_evidence):
             return "CONFIRMED_NEGATIVE", "VERIFIED", findings, sources
@@ -772,11 +862,17 @@ def _negative_assessment(
 
     if negative_checks:
         check_statuses = {str(item.get("status") or "").strip().lower() for item in negative_checks}
-        source_ids = [base_fact_id]
-        if check_statuses and check_statuses.issubset({"clear", "no_confirmed_negative", "not_found", "none"}):
-            return "NO_CONFIRMED_NEGATIVE", "VERIFIED", [], source_ids
-        return "INSUFFICIENT_DATA", "INSUFFICIENT_DATA", [], source_ids
-    return "NOT_RUN", "NOT_RUN", [], [base_fact_id]
+        if check_statuses == {"not_run"}:
+            return "NOT_RUN", "NOT_RUN", [], check_ids
+        complete = all(
+            str(item.get("scope") or "").strip() and str(item.get("checked_at") or item.get("date") or "").strip()
+            and (item.get("source") or item.get("source_url") or item.get("source_urls"))
+            for item in negative_checks
+        )
+        if complete and check_statuses.issubset({"clear", "no_confirmed_negative"}):
+            return "NO_CONFIRMED_NEGATIVE", "PROVIDED", [], check_ids
+        return "INSUFFICIENT_DATA", "INSUFFICIENT_DATA", [], check_ids
+    return "NOT_RUN", "NOT_RUN", [], check_ids
 
 
 def _finding_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
@@ -786,10 +882,11 @@ def _finding_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": f"NEG-{item.get('id', 'EVID')}",
         "title": str(item.get("title") or "公开负面内容"),
-        "description": str(item.get("claim") or "存在负面内容记录"),
+        "description": brief(str(item.get("claim") or "存在负面内容记录"), 495),
         "severity": severity,
         "status": "VERIFIED" if item.get("verified") else "OBSERVED",
         "platform": item.get("platform") or item.get("source_type"),
+        "source": item.get("source") or None,
         "published_at": item.get("date") or None,
         "source_ids": [item["fact_id"], item["evidence_id"]],
     }
@@ -801,11 +898,14 @@ def _optimization_decision(
     findings: list[dict[str, Any]],
     negative_source_ids: list[str],
     position_source_ids: list[str],
+    identity_status: str,
+    ai_ids: list[str],
 ) -> dict[str, Any]:
-    sources = list(dict.fromkeys(negative_source_ids + position_source_ids))
+    sources = list(dict.fromkeys(negative_source_ids + position_source_ids + ai_ids))
     if assessment == "CONFIRMED_NEGATIVE":
-        severe = any(item["severity"] in {"HIGH", "CRITICAL"} for item in findings)
-        recommendation = "NOT_RECOMMENDED" if severe or len(findings) >= 2 else "CONDITIONAL"
+        confirmed = [item for item in findings if item["status"] == "VERIFIED"]
+        severe = any(item["severity"] in {"HIGH", "CRITICAL"} for item in confirmed)
+        recommendation = "NOT_RECOMMENDED" if severe or len(confirmed) >= 2 else "CONDITIONAL"
         status = "INFERRED"
         summary = "已确认存在负面内容，建议先完成风险处置，再决定是否投入 GEO 优化。"
         factors = [
@@ -848,6 +948,12 @@ def _optimization_decision(
                 "source_ids": position_source_ids,
             }
         ]
+    elif identity_status != "VERIFIED" or not ai_ids:
+        recommendation = "CONDITIONAL"
+        status = "INSUFFICIENT_DATA"
+        summary = ("先核对企业主体与品牌归属。" if identity_status != "VERIFIED"
+                   else "缺少可追溯的 AI 回答，先记录优化前的实际表现。")
+        factors = [{"statement": summary, "impact": "HIGH", "source_ids": position_source_ids}]
     else:
         recommendation = "RECOMMEND"
         status = "INFERRED"
@@ -866,16 +972,20 @@ def _negative_judgment_statement(assessment: str) -> str:
     return f"负面内容状态为：{NEGATIVE_LABELS[assessment]}。"
 
 
-def _negative_summary(assessment: str, findings: list[dict[str, Any]]) -> str:
+def _negative_summary(assessment: str, findings: list[dict[str, Any]], checks: list[dict[str, Any]]) -> str:
     if assessment == "CONFIRMED_NEGATIVE":
-        return f"已发现 {len(findings)} 条有来源支持的负面内容，需要先评估风险处置。"
+        count = sum(item["status"] == "VERIFIED" for item in findings)
+        return f"已确认 {count} 条负面记录，需要先评估风险处置。"
     if assessment == "POTENTIAL_NEGATIVE":
-        return f"收到 {len(findings)} 条负面线索，但尚未完成独立核验。"
+        return f"存在待核验负面线索，共 {len(findings)} 条，尚未完成独立核验。"
+    if assessment == "NOT_RUN":
+        return "尚未完成负面核查，不能判断是否存在负面。"
+    scopes = _dedupe([str(item.get("scope") or "") for item in checks
+                      if str(item.get("status") or "").lower() != "not_run"])
+    scope = brief("、".join(scopes), 100) if scopes else "所列范围"
     if assessment == "NO_CONFIRMED_NEGATIVE":
-        return "已执行指定范围核查，当前未发现已确认负面；这不代表全网不存在负面内容。"
-    if assessment == "INSUFFICIENT_DATA":
-        return "已尝试进行负面核查，但现有证据不足以形成结论。"
-    return "尚未执行负面内容核查，不能判断是否存在负面内容。"
+        return f"根据提供的核查记录，在「{scope}」范围内未发现已确认负面。"
+    return f"已尝试核查「{scope}」，现有证据不足，暂不能判断。"
 
 
 def _dedupe(values: list[str]) -> list[str]:

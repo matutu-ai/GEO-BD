@@ -65,6 +65,17 @@ def main(argv: list[str] | None = None) -> int:
         offline=args.offline or args.research_mode == "offline",
         research_mode=args.research_mode,
     ).run(data)
+    # Legacy omits the scan log and finding severity. Keep them for the Standard decision.
+    if "negative_checks" in data:
+        diagnostic["negative_checks"] = data["negative_checks"]
+    if isinstance(data.get("evidence"), list):
+        originals = {str(item.get("id") or f"E{i:03d}"): item
+                     for i, item in enumerate(data["evidence"], 1) if isinstance(item, dict)}
+        for item in diagnostic["evidence_graph"]["items"]:
+            original = originals.get(item["id"], {})
+            for key in ("severity", "platform", "negative_signal", "verified", "result"):
+                if key in original:
+                    item[key] = original[key]
     contract = build_standard_contract(diagnostic, ai_observations=data.get("ai_observations"))
     errors = validate_against_schema_file(contract, ROOT / "schemas" / "diagnostic.schema.json")
     if errors:

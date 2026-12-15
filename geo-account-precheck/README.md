@@ -84,25 +84,28 @@ FACT-* / METRIC-* → JUDGMENT-* → ROOT-* → PRESCRIPTION-*
 
 ## 当前程序的对外报告
 
-当前初诊入口只输出一页简洁诊断，优先回答“客户是谁、定位依据是什么、AI 是否理解正确、训练前哪些内容待核实”，再提示负面与合作状态：
+当前入口生成一页做前初诊。只有名称时可继续接洽，暂缓正式 GEO 优化。客户无需填写技术字段。操作人员可在 `--input` 的现有资料中补充如下内容。
 
-只有名称时输出“可以继续接洽，暂缓正式 GEO 优化”，同时保留主体、业务定位、负面和 AI 基线的未知状态；不得把资料不足等同于“不建议合作”。
-
-```markdown
-# 客户初始定位判断
-
-客户：
-主体核对：
-定位状态：已形成初步定位 / 定位资料不足，待核实
-初步定位：
-定位依据：
-AI 当前理解：
-交叉判断：
-训练前建议：
-负面情况：
-合作建议：
-待确认：
+```text
+客户与合作建议
+负面情况及依据
+企业定位（主体、品牌、主营产品、客户与场景）
+企业实力与差异化线索
+AI 当前理解与优化机会
+训练前建议
+待确认（最多三项）
 ```
+
+| 输入 | 如何使用 |
+|---|---|
+| `company.brands/products/services/customers/application_scenarios` | 分清品牌、产品、服务对象和业务场景。仅有公司名时不推定客户群。 |
+| `company.cases/certificates/patents/differentiators` | 分别记录案例、资质、专利及特色线索。只作为客户提供的待核实材料。 |
+| `evidence[]` | 每条给出唯一 id、entity（公司全称）、claim、source、category。可补 source_url、date、platform。完成审核后才标记布尔值 verified，程序不代查证书。 |
+| `category` | identity 用于主体核对。strength、experience、certification 等支持企业实力。technology、differentiator 等支持特色。penalty 等用于风险记录，severity 可填 HIGH 或 CRITICAL。质量合格批次单列 result 为 pass，不能代替整体负面核查。 |
+| `negative_checks[]` | 每项记录 scope、checked_at、source 或 source_urls、status。全部已查范围有凭据且结果均为 clear 或 no_confirmed_negative 才可报告该范围未见已确认负面。not_found 或孤立的状态不足以判断。 |
+| `ai_observations[]` | 保留 platform、query、observed_at（含时区）、observation_mode、raw_response 或存档。仅对首条有效回答原文比对品牌、产品用语，别称与语义需人工复核。 |
+
+可用 `python3 scripts/run_initial_diagnostic.py --offline --input tests/fixtures/sample_company.json` 查看模拟数据的报告。正式推进需有匹配的主体核验依据、完整定位、指定范围核查记录和可追溯 AI 记录，且无待处理风险。主体冲突和未完成核查不因企业亮点放宽。
 
 报告层只能执行：
 
